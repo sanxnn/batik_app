@@ -126,8 +126,7 @@ class _RefundHistoryViewState extends State<RefundHistoryView> {
                         children: [
                           Expanded(
                             child: Text(
-                              formatRupiah(refund.amount)
-                                  .replaceFirst('Rp ', 'Rp'),
+                              formatRupiah(refund.amount),
                               style: StitchStyle.h2,
                             ),
                           ),

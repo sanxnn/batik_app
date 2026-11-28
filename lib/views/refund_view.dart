@@ -255,7 +255,7 @@ class _RefundViewState extends State<RefundView> {
                       style: StitchStyle.muted,
                     );
                     final value = Text(
-                      _rupiah(amount),
+                      formatRupiah(amount),
                       textAlign: TextAlign.end,
                       style: StitchStyle.h1.copyWith(color: HomeStyle.link),
                     );
@@ -403,7 +403,7 @@ class _RefundViewState extends State<RefundView> {
             spacing: 4,
             children: [
               const Divider(height: 1, color: StitchStyle.border),
-              Text(_rupiah(refund.amount), style: StitchStyle.display),
+              Text(formatRupiah(refund.amount), style: StitchStyle.display),
               Text(
                 'Jalur Pengembalian: ${refund.method == null ? 'Midtrans / Manual Mitra' : _methodLabel(refund.method!)}',
                 style: StitchStyle.muted,
@@ -527,7 +527,6 @@ class _RefundViewState extends State<RefundView> {
     ),
   );
 
-  String _rupiah(int value) => formatRupiah(value).replaceFirst('Rp ', 'Rp');
   String _methodLabel(String method) => switch (method) {
     'midtrans' => 'Midtrans',
     'manual' => 'Manual Mitra',

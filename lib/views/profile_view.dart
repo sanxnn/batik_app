@@ -196,36 +196,42 @@ class ProfileView extends StatelessWidget {
     VoidCallback? action, {
     String? subtitle,
     Widget? trailing,
-  }) => InkWell(
-    onTap: action,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          spacing: 8,
-          children: [
-            Icon(icon, size: 22, color: HomeStyle.ink),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(title, style: StitchStyle.label),
-                  if (subtitle != null)
-                    Text(subtitle, style: StitchStyle.muted),
-                ],
-              ),
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final placeBadgeBelow = MediaQuery.textScalerOf(context).scale(12) > 17;
+      return InkWell(
+        onTap: action,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(icon, size: 22, color: HomeStyle.ink),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(title, style: StitchStyle.label),
+                      if (subtitle != null)
+                        Text(subtitle, style: StitchStyle.muted),
+                      if (placeBadgeBelow && trailing != null) trailing,
+                    ],
+                  ),
+                ),
+                if (!placeBadgeBelow) ?trailing,
+                const Icon(
+                  StitchSymbols.chevronRight,
+                  size: 20,
+                  color: HomeStyle.muted,
+                ),
+              ],
             ),
-            ?trailing,
-            const Icon(
-              StitchSymbols.chevronRight,
-              size: 20,
-              color: HomeStyle.muted,
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }

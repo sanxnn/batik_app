@@ -137,7 +137,7 @@ void main() {
       expect(checkoutKeys, [isA<String>(), checkoutKeys.first]);
       expect(checkoutPayload, {'address_id': 3, 'voucher_code': 'HEMAT10'});
       expect(find.text('Pembayaran Pesanan'), findsOneWidget);
-      expect(find.text('Rp 445.000'), findsOneWidget);
+      expect(find.text('Rp445.000'), findsOneWidget);
 
       final pay = find.text('Bayar Sekarang via Midtrans');
       await tester.ensureVisible(pay);

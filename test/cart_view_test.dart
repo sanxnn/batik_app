@@ -78,7 +78,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CartSummary),
-          matching: find.text('Rp 540.000'),
+          matching: find.text('Rp540.000'),
         ),
         findsOneWidget,
       );

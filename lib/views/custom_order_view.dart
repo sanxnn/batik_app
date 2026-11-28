@@ -518,7 +518,7 @@ class _CustomOrderViewState extends State<CustomOrderView> {
                       child: Text(
                         order.estimatedPrice == null
                             ? ''
-                            : _rupiah(order.estimatedPrice!),
+                            : formatRupiah(order.estimatedPrice!),
                         style: StitchStyle.h2,
                       ),
                     ),
@@ -573,8 +573,6 @@ class _CustomOrderViewState extends State<CustomOrderView> {
     );
   }
 }
-
-String _rupiah(int amount) => formatRupiah(amount).replaceFirst('Rp ', 'Rp');
 
 Widget _referenceImages(CustomOrderModel order) => Wrap(
   spacing: 8,
@@ -683,7 +681,7 @@ class _QuotationViewState extends State<_QuotationView> {
                         'Estimasi Harga',
                         order.estimatedPrice == null
                             ? '—'
-                            : _rupiah(order.estimatedPrice!),
+                            : formatRupiah(order.estimatedPrice!),
                         color: HomeStyle.link,
                       ),
                     ),
