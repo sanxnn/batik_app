@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +24,7 @@ class BundleDetailView extends StatefulWidget {
 class _BundleDetailViewState extends State<BundleDetailView> {
   late Future<BundleModel> _detail;
   int? _variantId;
+  int _quantity = 1;
 
   @override
   void initState() {
@@ -52,7 +55,13 @@ class _BundleDetailViewState extends State<BundleDetailView> {
         final variant = bundle.variants
             .where((variant) => variant.id == _variantId)
             .firstOrNull;
-        final busy = context.watch<CartController>().isUpdating;
+        final cart = context.watch<CartController>();
+        final busy = cart.isUpdating;
+        final inCart = cart.items
+            .where((item) => item.variant.id == variant?.id)
+            .fold(0, (count, item) => count + item.quantity);
+        final remaining = math.max(0, (variant?.stock ?? 0) - inCart);
+        final quantity = remaining > 0 ? _quantity.clamp(1, remaining) : 1;
         return Column(
           children: [
             Expanded(
@@ -97,15 +106,48 @@ class _BundleDetailViewState extends State<BundleDetailView> {
                       ),
                       onTap: busy
                           ? null
-                          : () => setState(() => _variantId = option.id),
+                          : () => setState(() {
+                              _variantId = option.id;
+                              _quantity = 1;
+                            }),
                     ),
                   if (variant != null) ...[
+                    if (variant.components.isNotEmpty)
+                      Text(
+                        'Isi paket',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     for (final component in variant.components)
                       ListTile(
                         title: Text(component.productName),
                         subtitle: Text(
                           '${component.quantity} × ${component.name}',
                         ),
+                      ),
+                    if (remaining > 0)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          const Text('Jumlah paket'),
+                          IconButton(
+                            tooltip: 'Kurangi jumlah paket',
+                            onPressed: busy || quantity <= 1
+                                ? null
+                                : () =>
+                                      setState(() => _quantity = quantity - 1),
+                            icon: const Icon(Icons.remove),
+                          ),
+                          Text('$quantity'),
+                          IconButton(
+                            tooltip: 'Tambah jumlah paket',
+                            onPressed: busy || quantity >= remaining
+                                ? null
+                                : () =>
+                                      setState(() => _quantity = quantity + 1),
+                            icon: const Icon(Icons.add),
+                          ),
+                        ],
                       ),
                   ],
                 ],
@@ -115,9 +157,12 @@ class _BundleDetailViewState extends State<BundleDetailView> {
               SafeArea(
                 minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: CatalogAddButton(
-                  variantId: variant.stock > 0 ? variant.id : null,
-                  label: variant.stock > 0
+                  variantId: remaining > 0 ? variant.id : null,
+                  quantity: quantity,
+                  label: remaining > 0
                       ? 'Tambah ke keranjang'
+                      : variant.stock > 0
+                      ? 'Batas stok tercapai'
                       : 'Stok paket habis',
                 ),
               ),
