@@ -5,7 +5,9 @@ import '../controllers/auth_controller.dart';
 import '../widgets/auth/auth_button.dart';
 import '../widgets/auth/auth_text_field.dart';
 import '../widgets/auth/birth_date_field.dart';
+import '../widgets/common/address_chrome.dart';
 import '../widgets/common/form_error.dart';
+import '../widgets/home/home_style.dart';
 
 class EditProfileView extends StatefulWidget {
   const EditProfileView({super.key});
@@ -98,9 +100,21 @@ class _EditProfileViewState extends State<EditProfileView> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = context.watch<AuthController>().isLoading;
+    final auth = context.watch<AuthController>();
+    final busy = auth.isLoading;
+    final user = auth.user;
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit profil')),
+      backgroundColor: HomeStyle.surface,
+      appBar: const AddressAppBar(title: 'Ubah Profil & Email'),
+      bottomNavigationBar: !_isInitialized
+          ? null
+          : AddressFooter(
+              child: AuthButton(
+                text: 'Simpan Perubahan',
+                onPressed: _handleUpdate,
+                isLoading: busy,
+              ),
+            ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -110,6 +124,24 @@ class _EditProfileViewState extends State<EditProfileView> {
             if (!_isInitialized)
               const Text('Profil belum tersedia.')
             else ...[
+              if (user != null) ...[
+                Card.outlined(
+                  color: Colors.white,
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: HomeStyle.peach,
+                      foregroundColor: HomeStyle.link,
+                      child: Text(user.initials),
+                    ),
+                    title: Text(user.name),
+                    subtitle: user.isEmailVerified
+                        ? const Text('Terverifikasi')
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               if (_submitError case final message?) FormError(message),
               AuthTextField(
                 controller: _nameCtrl,
@@ -122,8 +154,17 @@ class _EditProfileViewState extends State<EditProfileView> {
               ),
               const SizedBox(height: 16),
               AuthTextField(
+                controller: _phoneCtrl,
+                label: 'Nomor telepon (opsional)',
+                hint: '',
+                enabled: !busy,
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumber],
+              ),
+              const SizedBox(height: 16),
+              AuthTextField(
                 controller: _emailCtrl,
-                label: 'Email',
+                label: 'Alamat Email',
                 hint: 'nama@email.com',
                 enabled: !busy,
                 autofillHints: const [AutofillHints.email],
@@ -135,18 +176,17 @@ class _EditProfileViewState extends State<EditProfileView> {
                     : 'Masukkan email yang valid',
               ),
               const SizedBox(height: 6),
-              Text(
-                'Perubahan email memerlukan verifikasi ulang.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              AuthTextField(
-                controller: _phoneCtrl,
-                label: 'Nomor telepon (opsional)',
-                hint: '',
-                enabled: !busy,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
+              Card(
+                color: HomeStyle.peach,
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                child: const ListTile(
+                  leading: Icon(Icons.warning_amber_rounded),
+                  title: Text('Verifikasi Email Ulang'),
+                  subtitle: Text(
+                    'Kode OTP dikirim ke alamat email baru untuk verifikasi.',
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -168,12 +208,6 @@ class _EditProfileViewState extends State<EditProfileView> {
                 value: _birthDate,
                 enabled: !busy,
                 onChanged: (date) => setState(() => _birthDate = date),
-              ),
-              const SizedBox(height: 24),
-              AuthButton(
-                text: 'Simpan perubahan',
-                onPressed: _handleUpdate,
-                isLoading: busy,
               ),
             ],
           ],

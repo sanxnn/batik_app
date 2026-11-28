@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 class UserModel {
   final int id;
   final String name;
@@ -48,6 +50,14 @@ class UserModel {
       'email_verified_at': emailVerifiedAt?.toIso8601String(),
     };
   }
+
+  String get initials => name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .map((part) => part.characters.first.toUpperCase())
+      .join();
 
   bool get isEmailVerified => emailVerifiedAt != null;
 
