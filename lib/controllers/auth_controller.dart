@@ -5,6 +5,8 @@ import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../core/network/token_store.dart';
 
+enum LoginOutcome { authenticated, needsVerification, failed }
+
 class AuthController extends ChangeNotifier {
   final AuthService _authService = AuthService();
 
@@ -22,20 +24,32 @@ class AuthController extends ChangeNotifier {
   bool get isLoggedIn => _user != null;
 
   // --- LOGIN ---
-  Future<bool> login(String email, String password) async {
+  Future<LoginOutcome> login(String email, String password) async {
     _setLoading(true);
-    final result = await _authService.login(email, password);
-    _setLoading(false);
+    try {
+      final result = await _authService.login(email, password);
+      final session = result.data;
+      if (!result.isSuccess || session == null) {
+        _setError(result.message, result.errors);
+        return LoginOutcome.failed;
+      }
 
-    if (result.isSuccess) {
-      _user = result.data;
-      await _storePendingVerificationEmail(null);
+      if (session.verificationEmail != null) await _clearSession();
+      _user = session.user;
+      await _storePendingVerificationEmail(session.verificationEmail);
       _clearError();
-      return true;
-    } else {
-      _setError(result.message, result.errors);
-      return false;
+      return session.verificationEmail == null
+          ? LoginOutcome.authenticated
+          : LoginOutcome.needsVerification;
+    } finally {
+      _setLoading(false);
     }
+  }
+
+  Future<void> cancelEmailVerification() async {
+    await _clearSession();
+    await _storePendingVerificationEmail(null);
+    notifyListeners();
   }
 
   // --- REGISTER ---
@@ -49,42 +63,47 @@ class AuthController extends ChangeNotifier {
     String? phone,
   }) async {
     _setLoading(true);
-    final result = await _authService.register(
-      name: name,
-      email: email,
-      password: password,
-      passwordConfirmation: passwordConfirmation,
-      gender: gender,
-      birthDate: birthDate,
-      phone: phone,
-    );
-    _setLoading(false);
+    try {
+      final result = await _authService.register(
+        name: name,
+        email: email,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+        gender: gender,
+        birthDate: birthDate,
+        phone: phone,
+      );
 
-    if (result.isSuccess) {
-      _user = result.data;
-      await _storePendingVerificationEmail(email);
-      _clearError();
-      return true;
-    } else {
-      _setError(result.message, result.errors);
-      return false;
+      if (result.isSuccess) {
+        await _clearSession();
+        await _storePendingVerificationEmail(result.data?.email ?? email);
+        _clearError();
+        return true;
+      } else {
+        _setError(result.message, result.errors);
+        return false;
+      }
+    } finally {
+      _setLoading(false);
     }
   }
 
   // --- VERIFY EMAIL ---
   Future<bool> verifyEmail(String email, String otp) async {
     _setLoading(true);
-    final result = await _authService.verifyEmail(email, otp);
-    _setLoading(false);
+    try {
+      final result = await _authService.verifyEmail(email, otp);
 
-    if (result.isSuccess) {
-      if (result.data != null) _user = result.data;
-      await _storePendingVerificationEmail(null);
-      _clearError();
-      return true;
-    } else {
-      _setError(result.message);
-      return false;
+      if (result.isSuccess) {
+        await cancelEmailVerification();
+        _clearError();
+        return true;
+      } else {
+        _setError(result.message);
+        return false;
+      }
+    } finally {
+      _setLoading(false);
     }
   }
 
@@ -142,20 +161,24 @@ class AuthController extends ChangeNotifier {
     required String passwordConfirmation,
   }) async {
     _setLoading(true);
-    final result = await _authService.resetPassword(
-      email: email,
-      resetToken: resetToken,
-      password: password,
-      passwordConfirmation: passwordConfirmation,
-    );
-    _setLoading(false);
+    try {
+      final result = await _authService.resetPassword(
+        email: email,
+        resetToken: resetToken,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
 
-    if (result.isSuccess) {
-      _clearError();
-      return true;
-    } else {
-      _setError(result.message, result.errors);
-      return false;
+      if (result.isSuccess) {
+        await _clearSession();
+        _clearError();
+        return true;
+      } else {
+        _setError(result.message, result.errors);
+        return false;
+      }
+    } finally {
+      _setLoading(false);
     }
   }
 
@@ -246,6 +269,11 @@ class AuthController extends ChangeNotifier {
   }
 
   // --- HELPERS ---
+  Future<void> _clearSession() async {
+    if (TokenStore.instance.token != null) await TokenStore.instance.clear();
+    _user = null;
+  }
+
   Future<void> _storePendingVerificationEmail(String? email) async {
     final preferences = await SharedPreferences.getInstance();
     _pendingVerificationEmail = email;

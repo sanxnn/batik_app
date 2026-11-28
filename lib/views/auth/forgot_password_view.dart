@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../widgets/common/form_error.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/auth/auth_layout.dart';
 import '../../widgets/auth/auth_text_field.dart';
 import '../../widgets/auth/auth_button.dart';
@@ -40,15 +39,20 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
     if (!mounted) return;
 
     if (success) {
-      Navigator.pushReplacementNamed(
-        context,
-        '/reset-password-otp',
-        arguments: email,
-      );
+      Navigator.pushNamed(context, '/reset-password-otp', arguments: email);
     } else {
       setState(
         () => _submitError = controller.errorMessage ?? 'Gagal mengirim OTP.',
       );
+    }
+  }
+
+  void _backToLogin() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed('/login');
     }
   }
 
@@ -57,8 +61,10 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
     return Consumer<AuthController>(
       builder: (context, controller, _) {
         return AuthLayout(
-          title: 'Lupa kata sandi?',
-          subtitle: 'Masukkan email yang terdaftar untuk menerima kode reset.',
+          title: 'Lupa Kata Sandi?',
+          subtitle: 'Masukkan email terdaftar Anda. Kami akan mengirimkan kode verifikasi untuk mengatur ulang kata sandi.',
+          badge: 'forgot-password',
+          onBack: controller.isLoading ? null : _backToLogin,
           child: Form(
             key: _formKey,
             child: Column(
@@ -67,9 +73,10 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                 if (_submitError case final message?) FormError(message),
                 AuthTextField(
                   controller: _emailCtrl,
-                  label: 'Email',
+                  label: 'Alamat Email',
+                  labelStyle: AuthLayout.label,
+                  inputStyle: AuthLayout.input,
                   hint: 'nama@email.com',
-                  icon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.done,
@@ -96,26 +103,20 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                 const SizedBox(height: 24),
 
                 AuthButton(
-                  text: 'Kirim kode OTP',
-                  icon: Icons.send_rounded,
+                  text: 'Kirim Kode Verifikasi',
                   isLoading: controller.isLoading,
                   onPressed: _handleForgot,
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
 
                 Center(
-                  child: TextButton.icon(
-                    onPressed: controller.isLoading
-                        ? null
-                        : () {
-                            Navigator.pushReplacementNamed(context, '/login');
-                          },
-                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                    label: const Text('Kembali ke halaman login'),
+                  child: TextButton(
+                    onPressed: controller.isLoading ? null : _backToLogin,
                     style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.textSecondary,
+                      foregroundColor: AuthLayout.muted,
                     ),
+                    child: const Text('Kembali ke Halaman Masuk'),
                   ),
                 ),
               ],

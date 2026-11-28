@@ -6,20 +6,38 @@ import '../core/utils/api_result.dart';
 import '../models/user_model.dart';
 
 class AuthService {
-  final Dio _dio = ApiClient.instance.dio;
+  AuthService({Dio? dio}) : _dio = dio ?? ApiClient.instance.dio;
 
-  String _extractErrorMessage(DioException e) {
-    if (e.response?.data['message'] != null) {
-      return e.response!.data['message'];
+  final Dio _dio;
+
+  Map<String, dynamic>? _errorBody(DioException error) {
+    final data = error.response?.data;
+    return data is Map<String, dynamic> ? data : null;
+  }
+
+  Map<String, dynamic>? _validationErrors(DioException error) {
+    final errors = _errorBody(error)?['errors'];
+    return errors is Map<String, dynamic> ? errors : null;
+  }
+
+  String _extractErrorMessage(DioException error) {
+    final message = _errorBody(error)?['message'];
+    if (message is String && message.isNotEmpty) return message;
+    for (final field in _validationErrors(error)?.values ?? const []) {
+      if (field is List && field.isNotEmpty && field.first is String) {
+        return field.first as String;
+      }
     }
-    if (e.response?.data['errors'] != null) {
-      final errors = e.response!.data['errors'] as Map<String, dynamic>;
-      return errors.values.first.first;
+    if (error.response?.statusCode == 429) {
+      return 'Terlalu banyak percobaan. Coba lagi sebentar.';
     }
     return 'Terjadi kesalahan jaringan. Silakan coba lagi.';
   }
 
-  Future<ApiResult<UserModel>> login(String email, String password) async {
+  Future<ApiResult<({UserModel? user, String? verificationEmail})>> login(
+    String email,
+    String password,
+  ) async {
     try {
       final response = await _dio.post(
         '/auth/login',
@@ -27,16 +45,28 @@ class AuthService {
       );
 
       final data = response.data['data'];
-      if (data['token'] != null) {
-        await TokenStore.instance.save(data['token'].toString());
-      }
-
       final user = UserModel.fromJson(data['user']);
-      return ApiResult.success(user, message: response.data['message']);
-    } on DioException catch (e) {
+      await TokenStore.instance.save(data['token'] as String);
+      return ApiResult.success((
+        user: user,
+        verificationEmail: null,
+      ), message: response.data['message']);
+    } on DioException catch (error) {
+      final data = _errorBody(error)?['data'];
+      if (error.response?.statusCode == 403 &&
+          data is Map &&
+          data['email_verified'] == false) {
+        final verificationEmail = data['email'];
+        if (verificationEmail is String && verificationEmail.isNotEmpty) {
+          return ApiResult.success((
+            user: null,
+            verificationEmail: verificationEmail,
+          ));
+        }
+      }
       return ApiResult.error(
-        _extractErrorMessage(e),
-        errors: e.response?.data['errors'],
+        _extractErrorMessage(error),
+        errors: _validationErrors(error),
       );
     }
   }
@@ -56,7 +86,7 @@ class AuthService {
         data: {
           'name': name,
           'email': email,
-          'phone': phone,
+          'phone': ?phone,
           'gender': gender,
           'birth_date': birthDate.toIso8601String().split('T').first,
           'password': password,
@@ -70,24 +100,19 @@ class AuthService {
     } on DioException catch (e) {
       return ApiResult.error(
         _extractErrorMessage(e),
-        errors: e.response?.data['errors'],
+        errors: _validationErrors(e),
       );
     }
   }
 
-  Future<ApiResult<UserModel>> verifyEmail(String email, String otp) async {
+  Future<ApiResult<void>> verifyEmail(String email, String otp) async {
     try {
       final response = await _dio.post(
         '/auth/email/verify',
         data: {'email': email, 'otp': otp},
       );
 
-      final data = response.data['data'];
-      UserModel? user;
-      if (data['user'] != null) {
-        user = UserModel.fromJson(data['user']);
-      }
-      return ApiResult.success(user, message: response.data['message']);
+      return ApiResult.success(null, message: response.data['message']);
     } on DioException catch (e) {
       return ApiResult.error(_extractErrorMessage(e));
     }
@@ -133,7 +158,7 @@ class AuthService {
     } on DioException catch (e) {
       return ApiResult.error(
         _extractErrorMessage(e),
-        errors: e.response?.data['errors'],
+        errors: _validationErrors(e),
       );
     }
   }
@@ -154,12 +179,11 @@ class AuthService {
           'password_confirmation': passwordConfirmation,
         },
       );
-      await TokenStore.instance.clear();
       return ApiResult.success(null, message: response.data['message']);
     } on DioException catch (e) {
       return ApiResult.error(
         _extractErrorMessage(e),
-        errors: e.response?.data['errors'],
+        errors: _validationErrors(e),
       );
     }
   }
@@ -198,7 +222,7 @@ class AuthService {
     } on DioException catch (e) {
       return ApiResult.error(
         _extractErrorMessage(e),
-        errors: e.response?.data['errors'],
+        errors: _validationErrors(e),
       );
     }
   }

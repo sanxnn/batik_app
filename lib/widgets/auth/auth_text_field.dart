@@ -7,6 +7,7 @@ class AuthTextField extends StatelessWidget {
   final String label;
   final String hint;
   final IconData? icon;
+  final String? helperText;
   final Widget? prefixIcon;
   final TextStyle? labelStyle;
   final TextStyle? inputStyle;
@@ -28,6 +29,7 @@ class AuthTextField extends StatelessWidget {
     required this.label,
     required this.hint,
     this.icon,
+    this.helperText,
     this.prefixIcon,
     this.labelStyle,
     this.inputStyle,
@@ -63,6 +65,8 @@ class AuthTextField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: labelStyle == null ? label : null,
         hintText: hint,
+        helperText: helperText,
+        helperMaxLines: 3,
         prefixIcon: prefixIcon ?? (icon == null ? null : Icon(icon)),
         suffixIcon: suffixIcon,
         counterText: '',

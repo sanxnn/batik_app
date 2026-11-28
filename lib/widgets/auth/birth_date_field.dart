@@ -6,11 +6,13 @@ class BirthDateField extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.enabled = true,
+    this.lastDate,
   });
 
   final DateTime? value;
   final ValueChanged<DateTime> onChanged;
   final bool enabled;
+  final DateTime? lastDate;
 
   @override
   Widget build(BuildContext context) => FormField<DateTime>(
@@ -25,7 +27,8 @@ class BirthDateField extends StatelessWidget {
             : () async {
                 final now = DateTime.now();
                 final first = DateTime(1900);
-                final last = DateTime(now.year - 13, now.month, now.day);
+                final last =
+                    lastDate ?? DateTime(now.year - 13, now.month, now.day);
                 final initial =
                     date ?? DateTime(now.year - 17, now.month, now.day);
                 final picked = await showDatePicker(
