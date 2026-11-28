@@ -1,11 +1,12 @@
+import 'session_notifier.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../core/utils/api_error.dart';
 import '../models/order_model.dart';
 import '../services/order_service.dart';
 
-class OrderController extends ChangeNotifier {
+class OrderController extends SessionNotifier {
   final OrderService service;
   OrderController({OrderService? service})
     : service = service ?? OrderService();
@@ -65,6 +66,7 @@ class OrderController extends ChangeNotifier {
     required int addressId,
     String? voucherCode,
     String? notes,
+    String? idempotencyKey,
   }) async {
     if (isSaving) return null;
     checkoutNeedsVerification = false;
@@ -76,6 +78,7 @@ class OrderController extends ChangeNotifier {
         addressId: addressId,
         voucherCode: voucherCode,
         notes: notes,
+        idempotencyKey: idempotencyKey,
       );
       orders = [
         result.order,

@@ -8,6 +8,7 @@ import '../models/refund_model.dart';
 import '../services/refund_service.dart';
 import '../widgets/auth/auth_button.dart';
 import '../widgets/common/address_chrome.dart';
+import '../widgets/checkout/checkout_panel.dart';
 import '../widgets/common/form_error.dart';
 import '../widgets/home/home_style.dart';
 import '../widgets/orders/lifecycle_badge.dart';
@@ -227,6 +228,8 @@ class _RefundViewState extends State<RefundView> {
                 ),
               ),
               const SizedBox(height: 16),
+              CheckoutPanel(child: _RefundTimeline(status: refund.status)),
+              const SizedBox(height: 16),
               Text('Alasan Pelanggan', style: theme.textTheme.titleMedium),
               if (refund.reason case final reason?) Text(reason),
               if (refund.adminNotes case final notes?) ...[
@@ -320,6 +323,49 @@ class _RefundViewState extends State<RefundView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RefundTimeline extends StatelessWidget {
+  const _RefundTimeline({required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final review = status == 'pending';
+    final completed = status == 'completed';
+    final active = status == 'approved' || status == 'processing';
+    final steps = [
+      (Icons.check_circle_outline, 'Pengajuan diterima sistem'),
+      if (review) (Icons.schedule, 'Menunggu peninjauan admin'),
+      if (active || completed)
+        (Icons.check_circle_outline, 'Pengajuan disetujui'),
+      if (status == 'rejected') (Icons.cancel_outlined, 'Pengajuan ditolak'),
+      if (status == 'cancelled')
+        (Icons.cancel_outlined, 'Pengajuan dibatalkan'),
+      if (review || active || completed)
+        (
+          completed
+              ? Icons.check_circle_outline
+              : active
+              ? Icons.schedule
+              : Icons.radio_button_unchecked,
+          completed ? 'Dana dikembalikan' : 'Proses pengembalian dana',
+        ),
+    ];
+    return Column(
+      spacing: 12,
+      children: [
+        for (final (icon, label) in steps)
+          Row(
+            spacing: 12,
+            children: [
+              Icon(icon, size: 20, color: HomeStyle.link),
+              Expanded(child: Text(label, style: HomeStyle.text(14))),
+            ],
+          ),
+      ],
     );
   }
 }

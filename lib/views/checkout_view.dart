@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -36,7 +38,22 @@ class _CheckoutViewState extends State<CheckoutView> {
   bool _loadingAddresses = true;
   bool _checkingVoucher = false;
   bool _submitting = false;
-  bool _submissionUncertain = false;
+  ({int addressId, String? voucher, String notes, String key})?
+  _pendingCheckout;
+
+  bool get _submissionUncertain => _pendingCheckout != null;
+
+  String _checkoutKey() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
 
   bool get _busy => _checkingVoucher || _submitting;
 
@@ -164,35 +181,61 @@ class _CheckoutViewState extends State<CheckoutView> {
         );
         return;
       }
-      final result = await orders.checkout(
+      await _submitOrder((
         addressId: address.id,
-        voucherCode: _preview?.code,
+        voucher: _preview?.code,
         notes: _notes.text.trim(),
-      );
-      if (!mounted) return;
-      if (result == null) {
-        setState(() {
-          _submissionUncertain = orders.checkoutNeedsVerification;
-          _orderError = orders.errorMessage ?? 'Pesanan gagal dibuat.';
-        });
-        return;
-      }
-      cart.clearLocal();
-      cart.fetchCart();
-      Navigator.pushReplacement<void, void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => OrderDetailView(
-            orderId: result.order.id,
-            initialOrder: result.order,
-            checkoutPaymentStep: true,
-            initialSnapToken: result.snapToken,
-          ),
-        ),
-      );
+        key: _checkoutKey(),
+      ));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _retryCheckout() async {
+    final attempt = _pendingCheckout;
+    if (_busy || attempt == null || context.read<OrderController>().isSaving)
+      return;
+    setState(() => _submitting = true);
+    try {
+      await _submitOrder(attempt);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _submitOrder(
+    ({int addressId, String? voucher, String notes, String key}) attempt,
+  ) async {
+    final orders = context.read<OrderController>();
+    final cart = context.read<CartController>();
+    final result = await orders.checkout(
+      addressId: attempt.addressId,
+      voucherCode: attempt.voucher,
+      notes: attempt.notes,
+      idempotencyKey: attempt.key,
+    );
+    if (!mounted) return;
+    if (result == null) {
+      setState(() {
+        _pendingCheckout = orders.checkoutNeedsVerification ? attempt : null;
+        _orderError = orders.errorMessage ?? 'Pesanan gagal dibuat.';
+      });
+      return;
+    }
+    cart.clearLocal();
+    cart.fetchCart();
+    Navigator.pushReplacement<void, void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrderDetailView(
+          orderId: result.order.id,
+          initialOrder: result.order,
+          checkoutPaymentStep: true,
+          initialSnapToken: result.snapToken,
+        ),
+      ),
+    );
   }
 
   @override
@@ -250,10 +293,14 @@ class _CheckoutViewState extends State<CheckoutView> {
                       ? box.maxWidth * 0.48
                       : box.maxWidth,
                   child: AuthButton(
-                    text: 'Buat Pesanan',
+                    text: _submissionUncertain
+                        ? 'Pulihkan Pesanan'
+                        : 'Buat Pesanan',
                     style: AddressFooter.buttonStyle,
                     isLoading: _submitting || orders.isSaving,
-                    onPressed: canSubmit ? _checkout : null,
+                    onPressed: _submissionUncertain
+                        ? (busy ? null : _retryCheckout)
+                        : (canSubmit ? _checkout : null),
                   ),
                 ),
               ],
@@ -457,7 +504,7 @@ class _CheckoutViewState extends State<CheckoutView> {
               FormError(error),
               if (_submissionUncertain)
                 const Text(
-                  'Status pengiriman pesanan belum pasti. Periksa tab Pesanan sebelum mencoba lagi.',
+                  'Status pesanan belum pasti. Pulihkan percobaan checkout yang sama.',
                 ),
             ],
           ],

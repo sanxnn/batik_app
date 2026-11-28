@@ -87,6 +87,10 @@ class _OrderDetailViewState extends State<OrderDetailView>
         _order?.paymentStatus == 'success') {
       return;
     }
+    if (!PaymentLauncher.isConfigured) {
+      _message('Konfigurasi pembayaran belum tersedia.', error: true);
+      return;
+    }
     final controller = context.read<OrderController>();
     setState(() => _launchingPayment = true);
     try {

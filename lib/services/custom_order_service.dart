@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 
@@ -37,6 +39,15 @@ class CustomOrderService {
       (meta['current_page'] as num?)?.toInt() ?? page,
       (meta['last_page'] as num?)?.toInt() ?? page,
     );
+  }
+
+  Future<Uint8List> attachment(String path) async {
+    final encodedPath = path.split('/').map(Uri.encodeComponent).join('/');
+    final response = await _dio.get<Uint8List>(
+      '/storage-image/$encodedPath',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return response.data!;
   }
 
   Future<CustomOrderModel> getOrder(int id) async {

@@ -4,6 +4,7 @@ class UserModel {
   final int id;
   final String name;
   final String email;
+  final String? pendingEmail;
   final String? phone;
   final String gender;
   final DateTime? birthDate;
@@ -14,6 +15,7 @@ class UserModel {
     required this.id,
     required this.name,
     required this.email,
+    this.pendingEmail,
     this.phone,
     required this.gender,
     this.birthDate,
@@ -26,6 +28,7 @@ class UserModel {
       id: json['id'],
       name: json['name'],
       email: json['email'],
+      pendingEmail: json['pending_email'] as String?,
       phone: json['phone'],
       gender: json['gender'] ?? 'Male',
       birthDate: json['birth_date'] != null

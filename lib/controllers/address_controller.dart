@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'session_notifier.dart';
 
 import '../models/address_model.dart';
 import '../services/address_service.dart';
 
-class AddressController extends ChangeNotifier {
+class AddressController extends SessionNotifier {
   final AddressService _service = AddressService();
 
   List<AddressModel> _addresses = [];
