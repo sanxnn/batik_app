@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'home_style.dart';
+
 class HomeSearchBar extends StatelessWidget {
   const HomeSearchBar({
     super.key,
@@ -15,24 +17,46 @@ class HomeSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: controller,
-    builder: (context, value, _) => TextField(
-      controller: controller,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        labelText: 'Cari produk batik',
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: value.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Hapus pencarian',
-                onPressed: () {
-                  controller.clear();
-                  onSubmitted('');
-                },
-                icon: const Icon(Icons.close_rounded),
-              ),
+    builder: (context, value, _) => Semantics(
+      label: 'Cari produk batik',
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        style: HomeStyle.text(13),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Cari motif batik, kemeja, bundling...',
+          hintMaxLines: 1,
+          hintStyle: HomeStyle.text(13, color: HomeStyle.muted),
+          fillColor: HomeStyle.surface,
+          filled: true,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(32)),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(32)),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(32)),
+            borderSide: BorderSide(color: HomeStyle.link),
+          ),
+          prefixIcon: Center(widthFactor: 1.0, child: HomeStyle.icon('search')),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Hapus pencarian',
+                  onPressed: () {
+                    controller.clear();
+                    onSubmitted('');
+                  },
+                  icon: const Icon(Icons.close_rounded),
+                ),
+        ),
       ),
     ),
   );
