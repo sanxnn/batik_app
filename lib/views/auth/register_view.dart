@@ -25,7 +25,7 @@ class _RegisterViewState extends State<RegisterView> {
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
 
-  String _gender = 'Male';
+  String? _gender;
   DateTime? _birthDate;
 
   bool _obscurePassword = true;
@@ -53,7 +53,7 @@ class _RegisterViewState extends State<RegisterView> {
       email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text,
       passwordConfirmation: _confirmPasswordCtrl.text,
-      gender: _gender,
+      gender: _gender!,
       birthDate: _birthDate!,
       phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
     );
@@ -64,7 +64,7 @@ class _RegisterViewState extends State<RegisterView> {
       Navigator.pushReplacementNamed(
         context,
         '/verify-email',
-        arguments: _emailCtrl.text.trim(),
+        arguments: controller.pendingVerificationEmail,
       );
     } else {
       setState(
@@ -73,12 +73,34 @@ class _RegisterViewState extends State<RegisterView> {
     }
   }
 
+  void _backToLogin() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed('/login');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final busy = context.watch<AuthController>().isLoading;
+    final today = DateUtils.dateOnly(DateTime.now());
     return AuthLayout(
-      title: 'Buat akun',
-      subtitle: 'Lengkapi data untuk berbelanja dan melacak pesanan.',
+      title: 'Buat Akun Baru',
+      subtitle: 'Daftar untuk memesan batik reguler, paket bundling, hingga pesanan custom.',
+      onBack: busy ? null : _backToLogin,
+      footer: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Sudah punya akun?', style: AuthLayout.helper),
+          TextButton(
+            onPressed: busy ? null : _backToLogin,
+            child: const Text('Masuk'),
+          ),
+        ],
+      ),
       child: Form(
         key: _formKey,
         child: Column(
@@ -87,8 +109,10 @@ class _RegisterViewState extends State<RegisterView> {
             if (_submitError case final message?) FormError(message),
             AuthTextField(
               controller: _nameCtrl,
-              label: 'Nama lengkap',
-              hint: 'Sesuai identitas',
+              label: 'Nama Lengkap',
+              hint: 'Masukkan nama lengkap',
+              labelStyle: AuthLayout.label,
+              inputStyle: AuthLayout.input,
               enabled: !busy,
               autofillHints: const [AutofillHints.name],
               validator: (value) =>
@@ -97,8 +121,11 @@ class _RegisterViewState extends State<RegisterView> {
             const SizedBox(height: 16),
             AuthTextField(
               controller: _emailCtrl,
-              label: 'Email',
+              label: 'Alamat Email',
+              helperText: 'Kode verifikasi OTP akan dikirim ke email ini.',
               hint: 'nama@email.com',
+              labelStyle: AuthLayout.label,
+              inputStyle: AuthLayout.input,
               enabled: !busy,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
@@ -111,8 +138,10 @@ class _RegisterViewState extends State<RegisterView> {
             const SizedBox(height: 16),
             AuthTextField(
               controller: _phoneCtrl,
-              label: 'Nomor telepon (opsional)',
-              hint: '081234567890',
+              label: 'Nomor Telepon (opsional)',
+              hint: '08xxxxxxxxxx',
+              labelStyle: AuthLayout.label,
+              inputStyle: AuthLayout.input,
               enabled: !busy,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumber],
@@ -120,6 +149,8 @@ class _RegisterViewState extends State<RegisterView> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _gender,
+              validator: (value) =>
+                  value == null ? 'Pilih jenis kelamin' : null,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Jenis kelamin'),
               items: const [
@@ -135,18 +166,22 @@ class _RegisterViewState extends State<RegisterView> {
             const SizedBox(height: 16),
             BirthDateField(
               value: _birthDate,
+              lastDate: DateTime(today.year, today.month, today.day - 1),
               enabled: !busy,
               onChanged: (value) => setState(() => _birthDate = value),
             ),
             const SizedBox(height: 16),
             AuthTextField(
               controller: _passwordCtrl,
-              label: 'Kata sandi',
-              hint: 'Minimal 8 karakter',
+              label: 'Kata Sandi',
+              hint: 'Buat kata sandi',
+              helperText: 'Minimal 8 karakter',
+              labelStyle: AuthLayout.label,
+              inputStyle: AuthLayout.input,
               enabled: !busy,
               obscureText: _obscurePassword,
               autofillHints: const [AutofillHints.newPassword],
-              suffixIcon: _visibility(
+              suffixIcon: AuthLayout.visibility(
                 _obscurePassword,
                 () => setState(() => _obscurePassword = !_obscurePassword),
               ),
@@ -157,13 +192,15 @@ class _RegisterViewState extends State<RegisterView> {
             const SizedBox(height: 16),
             AuthTextField(
               controller: _confirmPasswordCtrl,
-              label: 'Konfirmasi kata sandi',
+              label: 'Konfirmasi Kata Sandi',
               hint: 'Ulangi kata sandi',
+              labelStyle: AuthLayout.label,
+              inputStyle: AuthLayout.input,
               enabled: !busy,
               obscureText: _obscureConfirmPassword,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _handleRegister(),
-              suffixIcon: _visibility(
+              suffixIcon: AuthLayout.visibility(
                 _obscureConfirmPassword,
                 () => setState(
                   () => _obscureConfirmPassword = !_obscureConfirmPassword,
@@ -174,27 +211,13 @@ class _RegisterViewState extends State<RegisterView> {
             ),
             const SizedBox(height: 20),
             AuthButton(
-              text: 'Buat akun',
+              text: 'Daftar & Kirim OTP',
               onPressed: _handleRegister,
               isLoading: busy,
-            ),
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : () => Navigator.pushReplacementNamed(context, '/login'),
-              child: const Text('Sudah punya akun? Masuk'),
             ),
           ],
         ),
       ),
     );
   }
-
-  Widget _visibility(bool hidden, VoidCallback toggle) => IconButton(
-    tooltip: hidden ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
-    onPressed: toggle,
-    icon: Icon(
-      hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-    ),
-  );
 }
