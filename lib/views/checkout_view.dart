@@ -69,11 +69,16 @@ class _CheckoutViewState extends State<CheckoutView> {
       addresses.addresses.where((item) => item.id == _addressId).firstOrNull;
 
   Future<void> _manageAddresses() async {
-    await Navigator.push<void>(
+    final selected = await Navigator.push<int>(
       context,
-      MaterialPageRoute(builder: (_) => const AddressView()),
+      MaterialPageRoute(
+        builder: (_) =>
+            AddressView(selectForCheckout: true, selectedId: _addressId),
+      ),
     );
-    if (mounted) await _loadAddresses();
+    if (!mounted) return;
+    if (selected != null) setState(() => _addressId = selected);
+    await _loadAddresses();
   }
 
   Future<bool> _checkVoucher() async {
