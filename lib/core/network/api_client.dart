@@ -9,13 +9,18 @@ class ApiClient {
   bool _isInitialized = false;
 
   ApiClient._internal() {
-    final baseUrl =
-        dotenv.env['API_BASE_URL'] ??
-        'https://batikrubungkuning.sanxnn.my.id/api';
+    final baseUrl = const String.fromEnvironment(
+      'API_BASE_URL',
+      defaultValue: '',
+    );
+    final configuredBaseUrl = baseUrl.isEmpty
+        ? dotenv.env['API_BASE_URL'] ??
+              'https://batikrubungkuning.sanxnn.my.id/api'
+        : baseUrl;
 
     _dio = Dio(
       BaseOptions(
-        baseUrl: baseUrl,
+        baseUrl: configuredBaseUrl,
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 15),
         headers: {

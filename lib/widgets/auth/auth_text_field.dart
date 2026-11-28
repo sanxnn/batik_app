@@ -7,6 +7,9 @@ class AuthTextField extends StatelessWidget {
   final String label;
   final String hint;
   final IconData? icon;
+  final Widget? prefixIcon;
+  final TextStyle? labelStyle;
+  final TextStyle? inputStyle;
   final TextInputType keyboardType;
   final TextInputAction textInputAction;
   final bool obscureText;
@@ -25,6 +28,9 @@ class AuthTextField extends StatelessWidget {
     required this.label,
     required this.hint,
     this.icon,
+    this.prefixIcon,
+    this.labelStyle,
+    this.inputStyle,
     this.keyboardType = TextInputType.text,
     this.textInputAction = TextInputAction.next,
     this.obscureText = false,
@@ -40,7 +46,8 @@ class AuthTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    final field = TextFormField(
+      style: inputStyle,
       controller: controller,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
@@ -54,13 +61,23 @@ class AuthTextField extends StatelessWidget {
       inputFormatters: inputFormatters,
       onFieldSubmitted: onSubmitted,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: labelStyle == null ? label : null,
         hintText: hint,
-        prefixIcon: icon == null ? null : Icon(icon),
+        prefixIcon: prefixIcon ?? (icon == null ? null : Icon(icon)),
         suffixIcon: suffixIcon,
         counterText: '',
         errorMaxLines: 3,
       ),
+    );
+    final style = labelStyle;
+    if (style == null) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: style),
+        const SizedBox(height: 8),
+        Semantics(label: label, child: field),
+      ],
     );
   }
 }
