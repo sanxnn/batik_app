@@ -7,14 +7,17 @@ import '../models/order_model.dart';
 import '../models/refund_model.dart';
 import '../services/refund_service.dart';
 import '../widgets/auth/auth_button.dart';
+import '../widgets/common/address_chrome.dart';
 import '../widgets/common/form_error.dart';
+import '../widgets/home/home_style.dart';
 import '../widgets/orders/lifecycle_badge.dart';
 
 class RefundView extends StatefulWidget {
   final int? orderId;
   final int? refundId;
+  final OrderModel? order;
 
-  const RefundView({super.key, this.orderId, this.refundId})
+  const RefundView({super.key, this.orderId, this.refundId, this.order})
     : assert((orderId == null) != (refundId == null));
 
   @override
@@ -68,7 +71,7 @@ class _RefundViewState extends State<RefundView> {
       final valid = await isSupportedImage(file, 5 * 1024 * 1024);
       if (!mounted) return;
       setState(() {
-        _image = valid ? file : null;
+        if (valid) _image = file;
         _error = valid
             ? null
             : 'Pilih foto JPEG, PNG, atau WebP maksimal 5 MB.';
@@ -156,17 +159,35 @@ class _RefundViewState extends State<RefundView> {
     final id = refund?.id ?? widget.refundId;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(id == null ? 'Ajukan refund' : 'Detail refund'),
-        actions: [
-          if (id != null)
-            IconButton(
-              tooltip: 'Perbarui refund',
-              onPressed: _busy ? null : () => _run(() => _service.detail(id)),
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-        ],
+      backgroundColor: HomeStyle.surface,
+      appBar: AddressAppBar(
+        title: id == null
+            ? 'Ajukan Pengembalian Dana'
+            : 'Detail Pengajuan Refund',
+        action: id == null
+            ? null
+            : IconButton(
+                tooltip: 'Perbarui refund',
+                onPressed: _busy ? null : () => _run(() => _service.detail(id)),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
       ),
+      bottomNavigationBar: id == null
+          ? AddressFooter(
+              child: AuthButton(
+                text: 'Kirim Pengajuan Refund',
+                onPressed: _picking ? null : _submit,
+                isLoading: _busy,
+              ),
+            )
+          : refund?.status == 'pending'
+          ? AddressFooter(
+              child: OutlinedButton(
+                onPressed: _busy ? null : () => _cancel(refund!.id),
+                child: const Text('Batalkan Pengajuan Refund'),
+              ),
+            )
+          : null,
       body: Form(
         key: _form,
         child: ListView(
@@ -185,6 +206,11 @@ class _RefundViewState extends State<RefundView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        'Refund #${refund.id}',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
                       RefundStatusBadge(
                         status: refund.status,
                         label: refund.statusLabel,
@@ -201,11 +227,11 @@ class _RefundViewState extends State<RefundView> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Pengajuan', style: theme.textTheme.titleMedium),
+              Text('Alasan Pelanggan', style: theme.textTheme.titleMedium),
               if (refund.reason case final reason?) Text(reason),
               if (refund.adminNotes case final notes?) ...[
                 const SizedBox(height: 12),
-                Text('Tanggapan admin', style: theme.textTheme.titleMedium),
+                Text('Catatan Admin', style: theme.textTheme.titleMedium),
                 Text(notes),
               ],
               if (refund.method case final method?) Text('Metode: $method'),
@@ -214,19 +240,33 @@ class _RefundViewState extends State<RefundView> {
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _showEvidence(refund.id),
-                icon: const Icon(Icons.lock_outline_rounded),
+                icon: const Icon(Icons.zoom_in_rounded),
                 label: const Text('Lihat foto bukti'),
               ),
-              if (refund.status == 'pending')
-                TextButton(
-                  onPressed: _busy ? null : () => _cancel(refund.id),
-                  child: const Text('Batalkan pengajuan'),
-                ),
             ] else if (id == null) ...[
-              Text(
-                'Jelaskan masalah pada pesanan dan lampirkan satu foto bukti.',
-                style: theme.textTheme.bodyMedium,
-              ),
+              if (widget.order case final order?)
+                Card.outlined(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Pesanan ${order.number}'),
+                        if (order.paidAmount case final amount?) ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Nominal Pengembalian (Sesuai Pembayaran)',
+                          ),
+                          Text(
+                            formatRupiah(amount),
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _reason,
@@ -237,10 +277,16 @@ class _RefundViewState extends State<RefundView> {
                 validator: (value) => (value?.trim().length ?? 0) < 20
                     ? 'Isi minimal 20 karakter.'
                     : null,
-                decoration: const InputDecoration(labelText: 'Alasan refund'),
+                decoration: const InputDecoration(
+                  labelText: 'Alasan Pengajuan Refund',
+                  alignLabelWithHint: true,
+                ),
               ),
               const SizedBox(height: 12),
-              Text('Foto bukti', style: theme.textTheme.titleMedium),
+              Text(
+                'Foto Bukti Pendukung (Wajib · 1 File)',
+                style: theme.textTheme.titleMedium,
+              ),
               const Text('JPEG, PNG, atau WebP · maksimal 5 MB'),
               const SizedBox(height: 8),
               if (_image case final image?)
@@ -264,11 +310,6 @@ class _RefundViewState extends State<RefundView> {
               ),
               const SizedBox(height: 16),
               if (_error case final message?) FormError(message),
-              AuthButton(
-                text: 'Kirim pengajuan refund',
-                onPressed: _picking ? null : _submit,
-                isLoading: _busy,
-              ),
             ],
             if (id != null && _error != null) FormError(_error!),
             if (refund == null && id != null && _error != null)

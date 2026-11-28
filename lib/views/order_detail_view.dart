@@ -201,7 +201,7 @@ class _OrderDetailViewState extends State<OrderDetailView>
       context,
       MaterialPageRoute(
         builder: (_) => refundId == null
-            ? RefundView(orderId: widget.orderId)
+            ? RefundView(orderId: widget.orderId, order: _order)
             : RefundView(refundId: refundId),
       ),
     );
