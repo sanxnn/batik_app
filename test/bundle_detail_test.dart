@@ -89,7 +89,7 @@ void main() {
             widget is IconButton && widget.tooltip == 'Tambah jumlah paket',
       );
       expect(tester.widget<IconButton>(increment).onPressed, isNull);
-      await tester.tap(find.text('Tambah ke keranjang'));
+      await tester.tap(find.text('Tambah Paket ke Keranjang'));
       await tester.pumpAndSettle();
       expect(payload, {'product_variant_id': 55, 'quantity': 2});
       await tester.pump(const Duration(milliseconds: 1100));
