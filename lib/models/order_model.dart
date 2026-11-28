@@ -8,6 +8,8 @@ class OrderModel {
   final int total;
   final int subtotal;
   final int discount;
+  final int? dateDiscount;
+  final int? voucherDiscount;
   final int shippingCost;
   final String? snapToken;
   final String? paymentStatus;
@@ -40,6 +42,8 @@ class OrderModel {
     required this.total,
     required this.subtotal,
     required this.discount,
+    this.dateDiscount,
+    this.voucherDiscount,
     required this.shippingCost,
     required this.items,
     this.createdAt,
@@ -77,6 +81,12 @@ class OrderModel {
       total: _rupiah(pricing['final_amount']),
       subtotal: _rupiah(pricing['subtotal']),
       discount: _rupiah(pricing['total_discount']),
+      dateDiscount: pricing['discount_date_cantik'] == null
+          ? null
+          : _rupiah(pricing['discount_date_cantik']),
+      voucherDiscount: pricing['discount_voucher'] == null
+          ? null
+          : _rupiah(pricing['discount_voucher']),
       shippingCost: _rupiah(pricing['shipping_cost']),
       snapToken: payment['snap_token']?.toString(),
       paymentStatus: payment['payment_status']?.toString(),

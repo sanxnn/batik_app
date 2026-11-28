@@ -10,7 +10,10 @@ import '../models/cart_model.dart';
 import '../models/order_model.dart';
 import '../services/order_service.dart';
 import '../widgets/auth/auth_button.dart';
-import '../widgets/checkout/checkout_steps.dart';
+import '../widgets/checkout/checkout_panel.dart';
+import '../widgets/catalog/catalog_image.dart';
+import '../widgets/common/address_chrome.dart';
+import '../widgets/home/home_style.dart';
 import '../widgets/common/form_error.dart';
 import 'address_view.dart';
 import 'order_detail_view.dart';
@@ -25,7 +28,6 @@ class CheckoutView extends StatefulWidget {
 class _CheckoutViewState extends State<CheckoutView> {
   final _voucher = TextEditingController();
   final _notes = TextEditingController();
-  int _step = 1;
   int? _addressId;
   VoucherPreview? _preview;
   CartModel? _previewCart;
@@ -34,6 +36,7 @@ class _CheckoutViewState extends State<CheckoutView> {
   bool _loadingAddresses = true;
   bool _checkingVoucher = false;
   bool _submitting = false;
+  bool _submissionUncertain = false;
 
   bool get _busy => _checkingVoucher || _submitting;
 
@@ -60,7 +63,9 @@ class _CheckoutViewState extends State<CheckoutView> {
     setState(() {
       _loadingAddresses = false;
       if (_selectedAddress(controller) == null) {
-        _addressId = controller.primaryAddress?.id;
+        _addressId =
+            controller.primaryAddress?.id ??
+            controller.addresses.firstOrNull?.id;
       }
     });
   }
@@ -82,7 +87,12 @@ class _CheckoutViewState extends State<CheckoutView> {
   }
 
   Future<bool> _checkVoucher() async {
-    if (_checkingVoucher || _voucher.text.trim().isEmpty) return false;
+    final code = _voucher.text.trim();
+    if (_checkingVoucher || code.isEmpty) return false;
+    if (code.length > 50) {
+      setState(() => _voucherError = 'Kode voucher maksimal 50 karakter.');
+      return false;
+    }
     final cart = context.read<CartController>();
     if (cart.isEmpty || cart.isLoading || cart.isUpdating) return false;
     final cartSnapshot = cart.cart;
@@ -93,7 +103,7 @@ class _CheckoutViewState extends State<CheckoutView> {
       _voucherError = null;
     });
     try {
-      final result = await service.validateVoucher(_voucher.text.trim());
+      final result = await service.validateVoucher(code);
       if (!mounted) return false;
       if (!identical(cartSnapshot, cart.cart)) {
         setState(
@@ -120,10 +130,12 @@ class _CheckoutViewState extends State<CheckoutView> {
     final orders = context.read<OrderController>();
     final address = _selectedAddress(addresses);
     if (_busy ||
+        _submissionUncertain ||
         orders.isSaving ||
         cart.isEmpty ||
         cart.isLoading ||
         cart.isUpdating ||
+        cart.items.any((item) => item.exceedsStock) ||
         address == null ||
         addresses.errorMessage != null) {
       return;
@@ -139,6 +151,19 @@ class _CheckoutViewState extends State<CheckoutView> {
           (_preview == null || !identical(_previewCart, cart.cart))) {
         if (!await _checkVoucher() || !mounted) return;
       }
+      if (_selectedAddress(addresses)?.id != address.id ||
+          addresses.errorMessage != null ||
+          cart.isEmpty ||
+          cart.isLoading ||
+          cart.isUpdating ||
+          cart.items.any((item) => item.exceedsStock) ||
+          (_voucher.text.trim().isNotEmpty &&
+              !identical(_previewCart, cart.cart))) {
+        setState(
+          () => _orderError = 'Alamat atau keranjang berubah. Periksa pesanan sebelum melanjutkan.',
+        );
+        return;
+      }
       final result = await orders.checkout(
         addressId: address.id,
         voucherCode: _preview?.code,
@@ -146,9 +171,10 @@ class _CheckoutViewState extends State<CheckoutView> {
       );
       if (!mounted) return;
       if (result == null) {
-        setState(
-          () => _orderError = orders.errorMessage ?? 'Pesanan gagal dibuat.',
-        );
+        setState(() {
+          _submissionUncertain = orders.checkoutNeedsVerification;
+          _orderError = orders.errorMessage ?? 'Pesanan gagal dibuat.';
+        });
         return;
       }
       cart.clearLocal();
@@ -169,16 +195,6 @@ class _CheckoutViewState extends State<CheckoutView> {
     }
   }
 
-  void _back() {
-    if (_busy) return;
-    if (_step == 2) {
-      FocusScope.of(context).unfocus();
-      setState(() => _step = 1);
-    } else {
-      Navigator.maybePop(context);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final addresses = context.watch<AddressController>();
@@ -186,175 +202,272 @@ class _CheckoutViewState extends State<CheckoutView> {
     final orders = context.watch<OrderController>();
     final selected = _selectedAddress(addresses);
     final busy = _busy || orders.isSaving;
-    final canContinue =
+    final preview = identical(_previewCart, cart.cart) ? _preview : null;
+    final subtotal = preview?.subtotalAfterVoucher ?? cart.totalPrice;
+    final stockConflict = cart.items.any((item) => item.exceedsStock);
+    final canSubmit =
         !busy &&
+        !_submissionUncertain &&
         !_loadingAddresses &&
         addresses.errorMessage == null &&
         selected != null &&
         !cart.isEmpty &&
         !cart.isLoading &&
-        !cart.isUpdating;
+        !cart.isUpdating &&
+        !stockConflict;
+
     return PopScope(
-      canPop: _step == 1 && !busy,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _step == 2) _back();
-      },
+      canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Kembali',
-            onPressed: busy ? null : _back,
-            icon: const BackButtonIcon(),
-          ),
-          title: const Text('Checkout'),
-        ),
-        body: SafeArea(
-          top: false,
-          child: ListView(
-            key: PageStorageKey('checkout-step-$_step'),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              CheckoutSteps(step: _step),
-              const SizedBox(height: 24),
-              if (cart.isEmpty && !cart.isLoading)
-                const FormError(
-                  'Keranjang kosong. Kembali ke katalog untuk memilih barang.',
+        backgroundColor: Colors.white,
+        appBar: const AddressAppBar(title: 'Checkout'),
+        bottomNavigationBar: AddressFooter(
+          child: LayoutBuilder(
+            builder: (context, box) => Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Subtotal Sementara',
+                      style: HomeStyle.text(13, color: HomeStyle.muted),
+                    ),
+                    Text(
+                      formatRupiah(subtotal),
+                      style: HomeStyle.text(18, weight: FontWeight.w700),
+                    ),
+                  ],
                 ),
-              if (_step == 1)
-                ..._addressStep(addresses, busy)
-              else if (selected != null)
-                ..._reviewStep(selected, cart),
-              const SizedBox(height: 20),
-              if (_orderError case final error?) ...[
-                FormError(error),
-                const Text(
-                  'Jika koneksi terputus, periksa tab Pesanan sebelum mencoba lagi.',
+                SizedBox(
+                  width:
+                      box.maxWidth >= 330 &&
+                          MediaQuery.textScalerOf(context).scale(15) <= 18
+                      ? box.maxWidth * 0.48
+                      : box.maxWidth,
+                  child: AuthButton(
+                    text: 'Buat Pesanan',
+                    style: AddressFooter.buttonStyle,
+                    isLoading: _submitting || orders.isSaving,
+                    onPressed: canSubmit ? _checkout : null,
+                  ),
                 ),
-                const SizedBox(height: 12),
               ],
-              AuthButton(
-                text: _step == 1 ? 'Tinjau pesanan' : 'Buat pesanan',
-                icon: _step == 1
-                    ? Icons.arrow_forward_rounded
-                    : Icons.receipt_long_outlined,
-                isLoading: _submitting || orders.isSaving,
-                onPressed: !canContinue
-                    ? null
-                    : _step == 1
-                    ? () => setState(() => _step = 2)
-                    : _checkout,
-              ),
-            ],
+            ),
           ),
+        ),
+        body: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            CheckoutPanel(
+              highlight: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: HomeStyle.link,
+                        size: 20,
+                      ),
+                      Expanded(
+                        child: _heading(
+                          selected?.isPrimary == true
+                              ? 'Alamat Utama'
+                              : 'Alamat Pengiriman',
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: HomeStyle.link,
+                        ),
+                        onPressed: busy || _loadingAddresses
+                            ? null
+                            : _manageAddresses,
+                        child: Text(selected == null ? 'Pilih' : 'Ubah'),
+                      ),
+                    ],
+                  ),
+                  if (_loadingAddresses)
+                    const LinearProgressIndicator(
+                      semanticsLabel: 'Memuat alamat',
+                    )
+                  else if (addresses.errorMessage case final message?) ...[
+                    FormError(message),
+                    TextButton(
+                      onPressed: busy ? null : _loadAddresses,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ] else if (selected != null) ...[
+                    Text(
+                      '${selected.recipientName} • ${selected.phone}',
+                      style: HomeStyle.text(14, weight: FontWeight.w600),
+                    ),
+                    Text(
+                      _addressText(selected),
+                      style: HomeStyle.text(13, color: HomeStyle.muted),
+                    ),
+                  ] else
+                    const Text('Tambahkan alamat untuk melanjutkan.'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (cart.isEmpty && !cart.isLoading)
+              const FormError(
+                'Keranjang kosong. Kembali ke katalog untuk memilih barang.',
+              ),
+            if (stockConflict)
+              const FormError(
+                'Sesuaikan jumlah barang di keranjang sebelum membuat pesanan.',
+              ),
+            CheckoutPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  _heading('Ringkasan Pesanan'),
+                  for (final item in cart.items)
+                    Row(
+                      spacing: 12,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox.square(
+                            dimension: 48,
+                            child: CatalogImage(
+                              url: item.variant.product.imageUrl,
+                              label: item.variant.product.name,
+                              placeholderColor: const Color(0xFFEFEFF4),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.variant.product.name,
+                                style: HomeStyle.text(
+                                  14,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                '${item.variant.isBundle ? 'Bundling • ' : ''}${item.variant.name} • ${item.quantity}×',
+                                style: HomeStyle.text(
+                                  13,
+                                  color: HomeStyle.muted,
+                                ),
+                              ),
+                              Text(
+                                formatRupiah(item.subtotal),
+                                style: HomeStyle.text(
+                                  14,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            _heading('Kode Voucher (Opsional)'),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _voucher,
+                    enabled: !busy,
+                    maxLength: 50,
+                    onChanged: (_) => setState(() {
+                      _preview = null;
+                      _voucherError = null;
+                    }),
+                    decoration: const InputDecoration(
+                      hintText: 'Masukkan kode voucher',
+                      counterText: '',
+                    ),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed:
+                      busy || cart.isEmpty || _voucher.text.trim().isEmpty
+                      ? null
+                      : _checkVoucher,
+                  child: Text(_checkingVoucher ? 'Memeriksa…' : 'Cek'),
+                ),
+              ],
+            ),
+            if (_voucherError case final message?)
+              FormError(message)
+            else if (preview != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Voucher ${preview.code} valid • Potongan ${formatRupiah(preview.discount)}',
+                  style: HomeStyle.text(13, color: const Color(0xFF166534)),
+                ),
+              ),
+            const SizedBox(height: 16),
+            _heading('Catatan Pesanan'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notes,
+              enabled: !busy,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Tulis catatan (opsional)',
+              ),
+            ),
+            const SizedBox(height: 20),
+            CheckoutPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  _heading('Pratinjau Rincian Biaya'),
+                  CheckoutAmount('Subtotal Produk', cart.totalPrice),
+                  if (preview != null)
+                    CheckoutAmount('Potongan Voucher', -preview.discount),
+                  Text(
+                    'Ongkir, promo tanggal, dan total akhir dihitung server setelah pesanan dibuat.',
+                    style: HomeStyle.text(13, color: HomeStyle.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (_orderError case final error?) ...[
+              const SizedBox(height: 16),
+              FormError(error),
+              if (_submissionUncertain)
+                const Text(
+                  'Status pengiriman pesanan belum pasti. Periksa tab Pesanan sebelum mencoba lagi.',
+                ),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  List<Widget> _addressStep(AddressController addresses, bool busy) => [
-    Text('Alamat pengiriman', style: Theme.of(context).textTheme.titleLarge),
-    const SizedBox(height: 10),
-    if (_loadingAddresses)
-      const LinearProgressIndicator(semanticsLabel: 'Memuat alamat'),
-    if (addresses.errorMessage case final message?)
-      FormError(message)
-    else if (!_loadingAddresses && addresses.addresses.isEmpty)
-      const Text('Tambahkan alamat untuk melanjutkan.'),
-    for (final address in addresses.addresses)
-      Card.outlined(
-        margin: const EdgeInsets.only(bottom: 8),
-        child: ListTile(
-          selected: address.id == _addressId,
-          leading: Icon(
-            address.id == _addressId
-                ? Icons.radio_button_checked
-                : Icons.radio_button_off,
-          ),
-          title: Text(address.label),
-          subtitle: Text('${address.recipientName}\n${_addressText(address)}'),
-          onTap: busy || _loadingAddresses
-              ? null
-              : () => setState(() => _addressId = address.id),
-        ),
-      ),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        onPressed: busy || _loadingAddresses ? null : _manageAddresses,
-        icon: const Icon(Icons.edit_location_alt_outlined),
-        label: const Text('Kelola alamat'),
-      ),
-    ),
-  ];
-
-  List<Widget> _reviewStep(AddressModel selected, CartController cart) {
-    final theme = Theme.of(context);
-    final preview = identical(_previewCart, cart.cart) ? _preview : null;
-    return [
-      Text('Tinjau pesanan', style: theme.textTheme.titleLarge),
-      const SizedBox(height: 8),
-      Card.outlined(
-        margin: EdgeInsets.zero,
-        child: ListTile(
-          leading: const Icon(Icons.location_on_outlined),
-          title: Text('${selected.label} · ${selected.recipientName}'),
-          subtitle: Text(_addressText(selected)),
-        ),
-      ),
-      const SizedBox(height: 16),
-      for (final item in cart.items)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              Text('${item.variant.product.name} × ${item.quantity}'),
-              Text(formatRupiah(item.subtotal)),
-            ],
-          ),
-        ),
-      const Divider(height: 24),
-      _amount('Subtotal barang', cart.totalPrice),
-      if (preview != null) ...[
-        _amount('Potongan voucher', -preview.discount),
-        _amount('Subtotal setelah voucher', preview.subtotalAfterVoucher),
-      ],
-      const SizedBox(height: 6),
-      Text(
-        'Promo otomatis, ongkir, dan total akhir terlihat setelah pesanan dibuat.',
-        style: theme.textTheme.bodySmall,
-      ),
-      const SizedBox(height: 20),
-      TextField(
-        controller: _voucher,
-        enabled: !_busy,
-        onChanged: (_) => setState(() {
-          _preview = null;
-          _voucherError = null;
-        }),
-        decoration: const InputDecoration(labelText: 'Kode voucher (opsional)'),
-      ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: _busy || cart.isEmpty || _voucher.text.trim().isEmpty
-              ? null
-              : _checkVoucher,
-          child: Text(_checkingVoucher ? 'Memeriksa voucher…' : 'Cek voucher'),
-        ),
-      ),
-      if (_voucherError case final message?) FormError(message),
-      TextField(
-        controller: _notes,
-        enabled: !_busy,
-        maxLines: 2,
-        decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
-      ),
-    ];
-  }
+  Widget _heading(String label) =>
+      Text(label, style: HomeStyle.text(15, weight: FontWeight.w700));
 
   String _addressText(AddressModel address) => [
     address.detail,
@@ -364,14 +477,4 @@ class _CheckoutViewState extends State<CheckoutView> {
     address.province,
     address.postalCode,
   ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
-
-  Widget _amount(String label, num value) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Wrap(
-      spacing: 12,
-      runSpacing: 4,
-      alignment: WrapAlignment.spaceBetween,
-      children: [Text(label), Text(formatRupiah(value))],
-    ),
-  );
 }
