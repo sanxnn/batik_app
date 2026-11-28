@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../catalog/catalog_header_buttons.dart';
-import '../home/home_style.dart';
+import '../stitch/stitch_style.dart';
 
 class AddressAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AddressAppBar({super.key, required this.title, this.action});
@@ -10,31 +9,10 @@ class AddressAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? action;
 
   @override
-  Size get preferredSize => const Size.fromHeight(64);
+  Size get preferredSize => const Size.fromHeight(65);
 
   @override
-  Widget build(BuildContext context) => AppBar(
-    backgroundColor: Colors.white,
-    toolbarHeight: preferredSize.height,
-    titleSpacing: 16,
-    automaticallyImplyLeading: false,
-    shape: const Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
-    title: Row(
-      spacing: 8,
-      children: [
-        const CatalogBackButton(),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: HomeStyle.text(18, weight: FontWeight.w700),
-          ),
-        ),
-        ?action,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => StitchBar(title: title, action: action);
 }
 
 class AddressFooter extends StatelessWidget {
@@ -42,13 +20,7 @@ class AddressFooter extends StatelessWidget {
 
   final Widget child;
 
-  static ButtonStyle get buttonStyle => FilledButton.styleFrom(
-    backgroundColor: HomeStyle.orange,
-    foregroundColor: HomeStyle.ink,
-    minimumSize: const Size(0, 52),
-    shape: const StadiumBorder(),
-    textStyle: HomeStyle.text(15, weight: FontWeight.w600),
-  );
+  static ButtonStyle get buttonStyle => StitchStyle.primary();
 
   @override
   Widget build(BuildContext context) => DecoratedBox(

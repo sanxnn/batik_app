@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/cart_controller.dart';
 import '../../views/cart_view.dart';
 import '../home/home_style.dart';
+import '../stitch/stitch_symbols.dart';
 
 class CatalogBackButton extends StatelessWidget {
   const CatalogBackButton({super.key, this.overlay = false});
@@ -16,7 +16,7 @@ class CatalogBackButton extends StatelessWidget {
     tooltip: 'Kembali',
     style: _buttonStyle(overlay),
     onPressed: () => Navigator.maybePop(context),
-    icon: SvgPicture.asset('assets/images/login/back.svg'),
+    icon: const Icon(StitchSymbols.arrowBack, size: 22),
   );
 }
 
@@ -42,7 +42,7 @@ class CatalogCartButton extends StatelessWidget {
                 CartView(onBrowse: () => Navigator.pop(context)),
           ),
         ),
-        icon: HomeStyle.icon('cart'),
+        icon: const Icon(StitchSymbols.shoppingCart, size: 22),
       ),
     );
   }

@@ -4,6 +4,8 @@ import '../../models/cart_model.dart';
 import '../../models/order_model.dart';
 import '../catalog/catalog_image.dart';
 import '../home/home_style.dart';
+import '../stitch/stitch_style.dart';
+import '../stitch/stitch_symbols.dart';
 import 'cart_quantity_selector.dart';
 
 class CartItemCard extends StatelessWidget {
@@ -48,15 +50,12 @@ class CartItemCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        product.name,
-                        style: HomeStyle.text(15, weight: FontWeight.w600),
-                      ),
+                      Text(product.name, style: StitchStyle.h2),
                       const SizedBox(height: 4),
                       DecoratedBox(
                         decoration: ShapeDecoration(
@@ -102,7 +101,7 @@ class CartItemCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Hapus ${product.name}',
                   onPressed: isUpdating ? null : onDelete,
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(StitchSymbols.delete, size: 18),
                 ),
               ],
             ),
@@ -115,10 +114,7 @@ class CartItemCard extends StatelessWidget {
               spacing: 12,
               runSpacing: 6,
               children: [
-                Text(
-                  formatRupiah(item.subtotal),
-                  style: HomeStyle.text(18, weight: FontWeight.w700),
-                ),
+                Text(formatRupiah(item.subtotal), style: StitchStyle.h1),
                 CartQuantitySelector(
                   quantity: item.quantity,
                   stock: variant.stock,

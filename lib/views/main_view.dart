@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../controllers/address_controller.dart';
 
 import 'home_view.dart';
 import 'profile_view.dart';
@@ -6,6 +9,8 @@ import 'cart_view.dart';
 import 'order_view.dart';
 import 'refund_history_view.dart';
 import '../widgets/home/home_style.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 
 class MainView extends StatefulWidget {
   const MainView({super.key});
@@ -27,6 +32,7 @@ class _MainViewState extends State<MainView> {
   void _selectTab(int index) {
     if (index == _currentIndex) return;
     setState(() => _currentIndex = index);
+    if (index == 3) context.read<AddressController?>()?.fetchAddresses();
   }
 
   @override
@@ -46,11 +52,7 @@ class _MainViewState extends State<MainView> {
       bottomNavigationBar: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
+          border: Border(top: BorderSide(color: StitchStyle.border)),
         ),
         child: NavigationBar(
           height:
@@ -95,10 +97,14 @@ class _MainViewState extends State<MainView> {
               ? Duration.zero
               : const Duration(milliseconds: 200),
           destinations: [
-            _destination('home', 'Beranda'),
-            _destination('orders', 'Pesanan'),
-            _destination('history', 'Riwayat', tooltip: 'Riwayat refund'),
-            _destination('profile', 'Profil'),
+            _destination(StitchSymbols.home, 'Beranda'),
+            _destination(StitchSymbols.receiptLong, 'Pesanan'),
+            _destination(
+              StitchSymbols.history,
+              'Riwayat',
+              tooltip: 'Riwayat refund',
+            ),
+            _destination(StitchSymbols.person, 'Profil'),
           ],
         ),
       ),
@@ -106,14 +112,16 @@ class _MainViewState extends State<MainView> {
   }
 
   NavigationDestination _destination(
-    String icon,
+    IconData icon,
     String label, {
     String? tooltip,
   }) {
     return NavigationDestination(
-      icon: HomeStyle.icon(icon, color: HomeStyle.muted),
-      selectedIcon: HomeStyle.icon(
+      icon: Icon(icon, size: 22, color: HomeStyle.muted),
+      selectedIcon: Icon(
         icon,
+        size: 22,
+        fill: _currentIndex == 1 ? 0 : 1,
         color: _currentIndex == 1 ? HomeStyle.muted : HomeStyle.link,
       ),
       label: label,

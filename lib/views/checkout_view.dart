@@ -16,6 +16,7 @@ import '../widgets/checkout/checkout_panel.dart';
 import '../widgets/catalog/catalog_image.dart';
 import '../widgets/common/address_chrome.dart';
 import '../widgets/home/home_style.dart';
+import '../widgets/stitch/stitch_style.dart';
 import '../widgets/common/form_error.dart';
 import 'address_view.dart';
 import 'order_detail_view.dart';
@@ -194,8 +195,9 @@ class _CheckoutViewState extends State<CheckoutView> {
 
   Future<void> _retryCheckout() async {
     final attempt = _pendingCheckout;
-    if (_busy || attempt == null || context.read<OrderController>().isSaving)
+    if (_busy || attempt == null || context.read<OrderController>().isSaving) {
       return;
+    }
     setState(() => _submitting = true);
     try {
       await _submitOrder(attempt);
@@ -309,10 +311,9 @@ class _CheckoutViewState extends State<CheckoutView> {
         ),
         body: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: StitchStyle.pagePadding,
           children: [
             CheckoutPanel(
-              highlight: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 6,

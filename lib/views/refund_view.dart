@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
@@ -8,10 +10,10 @@ import '../models/refund_model.dart';
 import '../services/refund_service.dart';
 import '../widgets/auth/auth_button.dart';
 import '../widgets/common/address_chrome.dart';
-import '../widgets/checkout/checkout_panel.dart';
 import '../widgets/common/form_error.dart';
 import '../widgets/home/home_style.dart';
-import '../widgets/orders/lifecycle_badge.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 
 class RefundView extends StatefulWidget {
   final int? orderId;
@@ -30,6 +32,8 @@ class _RefundViewState extends State<RefundView> {
   final _reason = TextEditingController();
   RefundModel? _refund;
   XFile? _image;
+  Uint8List? _imageBytes;
+  Future<Uint8List>? _evidence;
   String? _error;
   bool _busy = false;
   bool _picking = false;
@@ -56,7 +60,13 @@ class _RefundViewState extends State<RefundView> {
     });
     try {
       final refund = await action();
-      if (mounted) setState(() => _refund = refund);
+      if (!mounted) return;
+      setState(() {
+        if (_refund?.id != refund.id) {
+          _evidence = _service.evidence(refund.id);
+        }
+        _refund = refund;
+      });
     } catch (error) {
       if (mounted) setState(() => _error = apiErrorMessage(error));
     } finally {
@@ -70,9 +80,13 @@ class _RefundViewState extends State<RefundView> {
       final file = await openFile(acceptedTypeGroups: [commerceImages]);
       if (file == null || !mounted) return;
       final valid = await isSupportedImage(file, 5 * 1024 * 1024);
+      final bytes = valid ? await file.readAsBytes() : null;
       if (!mounted) return;
       setState(() {
-        if (valid) _image = file;
+        if (bytes != null) {
+          _image = file;
+          _imageBytes = bytes;
+        }
         _error = valid
             ? null
             : 'Pilih foto JPEG, PNG, atau WebP maksimal 5 MB.';
@@ -86,6 +100,7 @@ class _RefundViewState extends State<RefundView> {
 
   Future<void> _showEvidence(int id) async {
     final image = _service.evidence(id);
+    setState(() => _evidence = image);
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -158,25 +173,18 @@ class _RefundViewState extends State<RefundView> {
   Widget build(BuildContext context) {
     final refund = _refund;
     final id = refund?.id ?? widget.refundId;
-    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: HomeStyle.surface,
-      appBar: AddressAppBar(
+      backgroundColor: Colors.white,
+      appBar: StitchBar(
         title: id == null
             ? 'Ajukan Pengembalian Dana'
             : 'Detail Pengajuan Refund',
-        action: id == null
-            ? null
-            : IconButton(
-                tooltip: 'Perbarui refund',
-                onPressed: _busy ? null : () => _run(() => _service.detail(id)),
-                icon: const Icon(Icons.refresh_rounded),
-              ),
       ),
       bottomNavigationBar: id == null
           ? AddressFooter(
               child: AuthButton(
                 text: 'Kirim Pengajuan Refund',
+                style: StitchStyle.primary(),
                 onPressed: _picking ? null : _submit,
                 isLoading: _busy,
               ),
@@ -184,6 +192,9 @@ class _RefundViewState extends State<RefundView> {
           : refund?.status == 'pending'
           ? AddressFooter(
               child: OutlinedButton(
+                style: StitchStyle.outline(destructive: true).copyWith(
+                  textStyle: WidgetStatePropertyAll(StitchStyle.button),
+                ),
                 onPressed: _busy ? null : () => _cancel(refund!.id),
                 child: const Text('Batalkan Pengajuan Refund'),
               ),
@@ -191,140 +202,337 @@ class _RefundViewState extends State<RefundView> {
           : null,
       body: Form(
         key: _form,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            if (_busy && id != null)
-              const LinearProgressIndicator(
-                semanticsLabel: 'Memperbarui refund',
-              ),
-            if (refund != null) ...[
-              Card.outlined(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Refund #${refund.id}',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      RefundStatusBadge(
-                        status: refund.status,
-                        label: refund.statusLabel,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        formatRupiah(refund.amount),
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                      if (refund.orderNumber != null)
-                        Text('Pesanan ${refund.orderNumber}'),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              CheckoutPanel(child: _RefundTimeline(status: refund.status)),
-              const SizedBox(height: 16),
-              Text('Alasan Pelanggan', style: theme.textTheme.titleMedium),
-              if (refund.reason case final reason?) Text(reason),
-              if (refund.adminNotes case final notes?) ...[
-                const SizedBox(height: 12),
-                Text('Catatan Admin', style: theme.textTheme.titleMedium),
-                Text(notes),
+        child: RefreshIndicator(
+          onRefresh: () async {
+            if (id != null) await _run(() => _service.detail(id));
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: StitchStyle.pagePadding,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
+              if (_busy && id != null) const LinearProgressIndicator(),
+              if (refund != null)
+                ..._detail(refund)
+              else if (id == null)
+                ..._submission(),
+              if (_error case final message?) ...[
+                const SizedBox(height: 16),
+                FormError(message),
               ],
-              if (refund.method case final method?) Text('Metode: $method'),
-              if (refund.manualReference case final reference?)
-                Text('Referensi: $reference'),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => _showEvidence(refund.id),
-                icon: const Icon(Icons.zoom_in_rounded),
-                label: const Text('Lihat foto bukti'),
-              ),
-            ] else if (id == null) ...[
-              if (widget.order case final order?)
-                Card.outlined(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Pesanan ${order.number}'),
-                        if (order.paidAmount case final amount?) ...[
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Nominal Pengembalian (Sesuai Pembayaran)',
-                          ),
-                          Text(
-                            formatRupiah(amount),
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+              if (refund == null && id != null && _error != null)
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() => _service.detail(id)),
+                  child: const Text('Coba lagi'),
                 ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _reason,
-                enabled: !_busy,
-                maxLength: 2000,
-                maxLines: 4,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (value) => (value?.trim().length ?? 0) < 20
-                    ? 'Isi minimal 20 karakter.'
-                    : null,
-                decoration: const InputDecoration(
-                  labelText: 'Alasan Pengajuan Refund',
-                  alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Foto Bukti Pendukung (Wajib · 1 File)',
-                style: theme.textTheme.titleMedium,
-              ),
-              const Text('JPEG, PNG, atau WebP · maksimal 5 MB'),
-              const SizedBox(height: 8),
-              if (_image case final image?)
-                ListTile(
-                  leading: const Icon(Icons.image_outlined),
-                  title: Text(image.name),
-                  trailing: IconButton(
-                    tooltip: 'Hapus foto bukti',
-                    onPressed: _busy || _picking
-                        ? null
-                        : () => setState(() => _image = null),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ),
-              OutlinedButton.icon(
-                onPressed: _busy || _picking ? null : _pickImage,
-                icon: const Icon(Icons.attach_file_rounded),
-                label: Text(
-                  _image == null ? 'Pilih foto bukti' : 'Ganti foto bukti',
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (_error case final message?) FormError(message),
             ],
-            if (id != null && _error != null) FormError(_error!),
-            if (refund == null && id != null && _error != null)
-              TextButton(
-                onPressed: _busy ? null : () => _run(() => _service.detail(id)),
-                child: const Text('Coba lagi'),
-              ),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  List<Widget> _submission() {
+    final order = widget.order;
+    final image = _image;
+    final bytes = _imageBytes;
+    return [
+      if (order != null) ...[
+        StitchPanel(
+          radius: 16,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Text('Pesanan #${order.number}', style: StitchStyle.label),
+              if (order.paidAmount case final amount?) ...[
+                const Divider(height: 1, color: StitchStyle.border),
+                LayoutBuilder(
+                  builder: (context, _) {
+                    final label = Text(
+                      'Nominal Pengembalian (Sesuai Pembayaran)',
+                      style: StitchStyle.muted,
+                    );
+                    final value = Text(
+                      formatRupiah(amount),
+                      textAlign: TextAlign.end,
+                      style: StitchStyle.h1.copyWith(color: HomeStyle.link),
+                    );
+                    final scalable =
+                        MediaQuery.textScalerOf(context).scale(18) > 22;
+                    return scalable
+                        ? Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [label, value],
+                          )
+                        : Row(
+                            spacing: 8,
+                            children: [
+                              Expanded(child: label),
+                              value,
+                            ],
+                          );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+      ValueListenableBuilder(
+        valueListenable: _reason,
+        builder: (context, value, _) => Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Text('Alasan Pengajuan Refund', style: StitchStyle.label),
+            ),
+            Expanded(
+              child: Text(
+                '${value.text.characters.length} / 2000 karakter',
+                textAlign: TextAlign.end,
+                style: StitchStyle.caption.copyWith(color: HomeStyle.muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Semantics(
+        label: 'Alasan Pengajuan Refund',
+        child: TextFormField(
+          controller: _reason,
+          enabled: !_busy,
+          maxLength: 2000,
+          minLines: 4,
+          maxLines: 4,
+          style: StitchStyle.body,
+          decoration: StitchStyle.input(
+            'Jelaskan kendala pesanan secara rinci (20 - 2.000 karakter)...',
+            multiline: true,
+          ),
+          validator: (value) => (value?.trim().runes.length ?? 0) < 20
+              ? 'Isi minimal 20 karakter.'
+              : null,
+        ),
+      ),
+      const SizedBox(height: 24),
+      Text('Foto Bukti Pendukung (Wajib • 1 File)', style: StitchStyle.label),
+      const SizedBox(height: 8),
+      StitchDashedBorder(
+        child: StitchPanel(
+          child: Row(
+            spacing: 16,
+            children: [
+              if (image != null && bytes != null) ...[
+                _photo(bytes, size: 56),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        image.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: StitchStyle.label,
+                      ),
+                      Text(
+                        '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB',
+                        style: StitchStyle.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ] else
+                const Expanded(
+                  child: Icon(
+                    StitchSymbols.addPhotoAlternate,
+                    size: 22,
+                    color: HomeStyle.link,
+                  ),
+                ),
+              OutlinedButton(
+                style: StitchStyle.outline(),
+                onPressed: _busy || _picking ? null : _pickImage,
+                child: Text(image == null ? 'Pilih Foto' : 'Ganti Foto'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'Format JPEG, PNG, atau WebP maksimal 5 MB',
+        style: StitchStyle.muted,
+      ),
+    ];
+  }
+
+  List<Widget> _detail(RefundModel refund) => [
+    StitchPanel(
+      radius: 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Text('Refund #${refund.id}', style: StitchStyle.label),
+              StitchPill(
+                refund.statusLabel,
+                color: switch (refund.status) {
+                  'completed' => StitchStyle.successTint,
+                  'cancelled' || 'rejected' => StitchStyle.errorTint,
+                  'approved' || 'processing' => StitchStyle.infoTint,
+                  _ => StitchStyle.warningTint,
+                },
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              const Divider(height: 1, color: StitchStyle.border),
+              Text(formatRupiah(refund.amount), style: StitchStyle.display),
+              Text(
+                'Jalur Pengembalian: ${refund.method == null ? 'Midtrans / Manual Mitra' : _methodLabel(refund.method!)}',
+                style: StitchStyle.muted,
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              const Divider(height: 1, color: StitchStyle.border),
+              _RefundTimeline(status: refund.status),
+            ],
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 16),
+    StitchPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text('Alasan Pelanggan', style: StitchStyle.label),
+              if (refund.reason case final reason?)
+                Text(reason, style: StitchStyle.muted),
+            ],
+          ),
+          if (refund.adminNotes != null || refund.manualReference != null)
+            StitchPanel(
+              color: Colors.white,
+              outlined: true,
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(
+                    'Catatan Admin',
+                    style: StitchStyle.caption.copyWith(color: HomeStyle.muted),
+                  ),
+                  if (refund.adminNotes case final notes?)
+                    Text(notes, style: StitchStyle.small),
+                  if (refund.manualReference case final reference?)
+                    Text('Referensi: $reference', style: StitchStyle.small),
+                ],
+              ),
+            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text('Foto Bukti', style: StitchStyle.label),
+              Row(
+                spacing: 16,
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Perbesar foto bukti',
+                    child: InkWell(
+                      onTap: () => _showEvidence(refund.id),
+                      child: FutureBuilder<Uint8List>(
+                        future: _evidence,
+                        builder: (_, snapshot) => Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            _photo(snapshot.data, size: 80),
+                            const Padding(
+                              padding: EdgeInsets.all(4),
+                              child: CircleAvatar(
+                                radius: 12,
+                                backgroundColor: Color(0xCC1F242B),
+                                child: Icon(
+                                  StitchSymbols.zoomIn,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Ketuk untuk memperbesar',
+                      style: StitchStyle.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  ];
+
+  Widget _photo(Uint8List? bytes, {required double size}) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: SizedBox.square(
+      dimension: size,
+      child: bytes == null
+          ? const ColoredBox(
+              color: StitchStyle.variant,
+              child: Icon(StitchSymbols.image, color: HomeStyle.muted),
+            )
+          : Image.memory(
+              bytes,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const ColoredBox(
+                color: StitchStyle.variant,
+                child: Icon(StitchSymbols.image),
+              ),
+            ),
+    ),
+  );
+
+  String _methodLabel(String method) => switch (method) {
+    'midtrans' => 'Midtrans',
+    'manual' => 'Manual Mitra',
+    _ => method,
+  };
 }
 
 class _RefundTimeline extends StatelessWidget {
@@ -337,32 +545,60 @@ class _RefundTimeline extends StatelessWidget {
     final completed = status == 'completed';
     final active = status == 'approved' || status == 'processing';
     final steps = [
-      (Icons.check_circle_outline, 'Pengajuan diterima sistem'),
-      if (review) (Icons.schedule, 'Menunggu peninjauan admin'),
+      (
+        StitchSymbols.checkCircle,
+        'Pengajuan diterima sistem',
+        StitchStyle.success,
+        true,
+      ),
+      if (review)
+        (
+          StitchSymbols.schedule,
+          'Menunggu peninjauan admin',
+          StitchStyle.warning,
+          true,
+        ),
       if (active || completed)
-        (Icons.check_circle_outline, 'Pengajuan disetujui'),
-      if (status == 'rejected') (Icons.cancel_outlined, 'Pengajuan ditolak'),
+        (
+          StitchSymbols.checkCircle,
+          'Pengajuan disetujui',
+          StitchStyle.success,
+          true,
+        ),
+      if (status == 'rejected')
+        (StitchSymbols.cancel, 'Pengajuan ditolak', StitchStyle.error, true),
       if (status == 'cancelled')
-        (Icons.cancel_outlined, 'Pengajuan dibatalkan'),
+        (StitchSymbols.cancel, 'Pengajuan dibatalkan', StitchStyle.error, true),
       if (review || active || completed)
         (
           completed
-              ? Icons.check_circle_outline
+              ? StitchSymbols.checkCircle
               : active
-              ? Icons.schedule
-              : Icons.radio_button_unchecked,
+              ? StitchSymbols.schedule
+              : StitchSymbols.radioButtonUnchecked,
           completed ? 'Dana dikembalikan' : 'Proses pengembalian dana',
+          completed
+              ? StitchStyle.success
+              : active
+              ? StitchStyle.warning
+              : HomeStyle.muted,
+          active || completed,
         ),
     ];
     return Column(
-      spacing: 12,
+      spacing: 4,
       children: [
-        for (final (icon, label) in steps)
+        for (final (icon, label, color, filled) in steps)
           Row(
-            spacing: 12,
+            spacing: 8,
             children: [
-              Icon(icon, size: 20, color: HomeStyle.link),
-              Expanded(child: Text(label, style: HomeStyle.text(14))),
+              Icon(icon, size: 18, color: color, fill: filled ? 1 : 0),
+              Expanded(
+                child: Text(
+                  label,
+                  style: !filled ? StitchStyle.muted : StitchStyle.small,
+                ),
+              ),
             ],
           ),
       ],

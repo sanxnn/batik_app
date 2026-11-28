@@ -9,8 +9,9 @@ import '../widgets/common/content_state.dart';
 import '../widgets/home/home_search_bar.dart';
 import '../widgets/home/home_style.dart';
 import '../widgets/orders/lifecycle_badge.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 import 'order_detail_view.dart';
-import 'refund_history_view.dart';
 import 'refund_view.dart';
 
 enum _OrderFilter {
@@ -36,6 +37,7 @@ class OrderView extends StatefulWidget {
 
 class _OrderViewState extends State<OrderView> {
   final _search = TextEditingController();
+  bool _showSearch = false;
   _OrderFilter _filter = _OrderFilter.all;
 
   @override
@@ -92,19 +94,31 @@ class _OrderViewState extends State<OrderView> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
+        toolbarHeight: 64,
         backgroundColor: Colors.white,
-        title: Text(
-          'Pesanan Saya',
-          style: HomeStyle.text(18, weight: FontWeight.w700),
-        ),
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        shape: const Border(bottom: BorderSide(color: StitchStyle.border)),
+        title: Text('Pesanan Saya', style: StitchStyle.h1),
         automaticallyImplyLeading: false,
         actions: [
-          IconButton(
-            tooltip: 'Riwayat refund',
-            icon: const Icon(Icons.receipt_long_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const RefundHistoryView()),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: IconButton.filled(
+              tooltip: _showSearch ? 'Tutup pencarian' : 'Cari pesanan',
+              style: IconButton.styleFrom(
+                backgroundColor: HomeStyle.surface,
+                foregroundColor: HomeStyle.ink,
+                minimumSize: const Size.square(48),
+              ),
+              icon: Icon(
+                _showSearch ? StitchSymbols.close : StitchSymbols.search,
+                size: 22,
+              ),
+              onPressed: () => setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) _search.clear();
+              }),
             ),
           ),
         ],
@@ -118,18 +132,19 @@ class _OrderViewState extends State<OrderView> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 12,
                   children: [
-                    HomeSearchBar(
-                      controller: _search,
-                      hint: 'Cari nomor pesanan atau produk',
-                      label: 'Cari pesanan',
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) => setState(() {}),
-                    ),
+                    if (_showSearch)
+                      HomeSearchBar(
+                        controller: _search,
+                        hint: 'Cari nomor pesanan atau produk',
+                        label: 'Cari pesanan',
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => setState(() {}),
+                      ),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -167,7 +182,7 @@ class _OrderViewState extends State<OrderView> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList.separated(
                 itemCount: visible.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const SizedBox(height: 16),
                 itemBuilder: (_, index) => _orderCard(context, visible[index]),
               ),
             ),

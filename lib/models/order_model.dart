@@ -137,6 +137,7 @@ int _rupiah(dynamic value) =>
     value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
 
 String formatRupiah(num value) {
-  final digits = value.toInt().toString();
-  return 'Rp ${digits.replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
+  final amount = value.toInt();
+  final digits = amount.abs().toString();
+  return '${amount < 0 ? '-' : ''}Rp${digits.replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
 }

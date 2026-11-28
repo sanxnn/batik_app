@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'home_style.dart';
+import '../stitch/stitch_symbols.dart';
 
 class HomeSearchBar extends StatelessWidget {
   const HomeSearchBar({
@@ -49,7 +50,11 @@ class HomeSearchBar extends StatelessWidget {
             borderRadius: BorderRadius.all(Radius.circular(32)),
             borderSide: BorderSide(color: HomeStyle.link),
           ),
-          prefixIcon: Center(widthFactor: 1.0, child: HomeStyle.icon('search')),
+          prefixIcon: const Icon(
+            StitchSymbols.search,
+            size: 20,
+            color: HomeStyle.muted,
+          ),
           suffixIcon: value.text.isEmpty
               ? null
               : IconButton(
@@ -58,7 +63,7 @@ class HomeSearchBar extends StatelessWidget {
                     controller.clear();
                     onSubmitted('');
                   },
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(StitchSymbols.close),
                 ),
         ),
       ),

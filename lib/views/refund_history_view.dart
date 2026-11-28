@@ -4,10 +4,10 @@ import '../core/utils/api_error.dart';
 import '../models/order_model.dart';
 import '../models/refund_model.dart';
 import '../services/refund_service.dart';
-import '../widgets/common/address_chrome.dart';
 import '../widgets/common/content_state.dart';
 import '../widgets/home/home_style.dart';
-import '../widgets/orders/lifecycle_badge.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 import 'refund_view.dart';
 
 class RefundHistoryView extends StatefulWidget {
@@ -55,13 +55,13 @@ class _RefundHistoryViewState extends State<RefundHistoryView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: HomeStyle.surface,
-    appBar: const AddressAppBar(title: 'Riwayat Refund'),
+    backgroundColor: Colors.white,
+    appBar: const StitchBar(title: 'Riwayat Refund'),
     body: RefreshIndicator(
       onRefresh: () => _load(refresh: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: StitchStyle.pagePadding,
         children: [
           if (_loading)
             const LinearProgressIndicator(semanticsLabel: 'Memuat refund'),
@@ -76,36 +76,74 @@ class _RefundHistoryViewState extends State<RefundHistoryView> {
               icon: Icons.receipt_long_outlined,
               message: 'Belum ada pengajuan refund.',
             ),
-          for (final refund in _items)
-            Card.outlined(
-              child: ListTile(
-                title: Text(refund.orderNumber ?? 'Refund #${refund.id}'),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      RefundStatusBadge(
-                        status: refund.status,
-                        label: refund.statusLabel,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(formatRupiah(refund.amount)),
-                    ],
-                  ),
-                ),
-                trailing: const Icon(Icons.chevron_right),
+          for (final refund in _items) ...[
+            Material(
+              color: HomeStyle.surface,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
                 onTap: () async {
                   await Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    MaterialPageRoute<void>(
                       builder: (_) => RefundView(refundId: refund.id),
                     ),
                   );
                   if (mounted) await _load(refresh: true);
                 },
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              refund.orderNumber ?? 'Refund #${refund.id}',
+                              style: StitchStyle.label,
+                            ),
+                          ),
+                          Flexible(
+                            child: StitchPill(
+                              refund.statusLabel,
+                              color: switch (refund.status) {
+                                'completed' => StitchStyle.successTint,
+                                'cancelled' ||
+                                'rejected' => StitchStyle.errorTint,
+                                'approved' ||
+                                'processing' => StitchStyle.infoTint,
+                                _ => StitchStyle.warningTint,
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 1, color: StitchStyle.border),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatRupiah(refund.amount),
+                              style: StitchStyle.h2,
+                            ),
+                          ),
+                          const Icon(
+                            StitchSymbols.chevronRight,
+                            size: 20,
+                            color: HomeStyle.muted,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
+            const SizedBox(height: 16),
+          ],
           if (_hasMore && !_loading && _error == null && _items.isNotEmpty)
             TextButton(
               onPressed: () => _load(refresh: _page == 0),

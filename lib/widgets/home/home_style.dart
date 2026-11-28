@@ -16,6 +16,7 @@ abstract final class HomeStyle {
     Color color = ink,
   }) => TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    letterSpacing: 0,
     fontSize: size,
     fontWeight: weight,
     color: color,

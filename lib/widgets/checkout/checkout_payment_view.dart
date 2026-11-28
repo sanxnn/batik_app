@@ -4,6 +4,8 @@ import '../../models/order_model.dart';
 import '../common/address_chrome.dart';
 import '../common/form_error.dart';
 import '../home/home_style.dart';
+import '../stitch/stitch_style.dart';
+import '../stitch/stitch_symbols.dart';
 import '../orders/lifecycle_badge.dart';
 import 'checkout_panel.dart';
 
@@ -46,15 +48,15 @@ class CheckoutPaymentView extends StatelessWidget {
       backgroundColor: Colors.white,
       appBar: const AddressAppBar(title: 'Pembayaran Pesanan'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
         children: [
           if (busy)
             const LinearProgressIndicator(
               semanticsLabel: 'Memperbarui pembayaran',
             ),
           if (refreshError case final message?) FormError(message),
-          CheckoutPanel(
-            highlight: true,
+          StitchPanel(
+            radius: 16,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
@@ -74,7 +76,7 @@ class CheckoutPaymentView extends StatelessWidget {
                     IconButton(
                       tooltip: 'Salin nomor pesanan',
                       onPressed: onCopy,
-                      icon: const Icon(Icons.content_copy_outlined, size: 20),
+                      icon: const Icon(StitchSymbols.contentCopy, size: 20),
                     ),
                   ],
                 ),
@@ -103,9 +105,14 @@ class CheckoutPaymentView extends StatelessWidget {
                           style: HomeStyle.text(13, color: HomeStyle.muted),
                         ),
                         const SizedBox(height: 4),
-                        Text(
+                        StitchPill(
                           payment,
-                          style: HomeStyle.text(13, weight: FontWeight.w600),
+                          color: switch (order.paymentStatus) {
+                            'success' => StitchStyle.successTint,
+                            'failed' || 'expire' => StitchStyle.errorTint,
+                            'pending' => StitchStyle.warningTint,
+                            _ => StitchStyle.variant,
+                          },
                         ),
                       ],
                     ),
@@ -115,7 +122,10 @@ class CheckoutPaymentView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          CheckoutPanel(
+          StitchPanel(
+            color: Colors.white,
+            radius: 16,
+            outlined: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
@@ -159,7 +169,7 @@ class CheckoutPaymentView extends StatelessWidget {
             const SizedBox(height: 8),
           ],
           OutlinedButton.icon(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(StitchSymbols.refresh),
             onPressed: busy ? null : onRefresh,
             label: const Text('Cek Status Pembayaran'),
           ),

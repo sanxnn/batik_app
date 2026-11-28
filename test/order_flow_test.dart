@@ -1,6 +1,7 @@
 import 'package:batik_app/controllers/order_controller.dart';
 import 'package:batik_app/services/order_service.dart';
 import 'package:batik_app/views/order_view.dart';
+import 'package:batik_app/widgets/orders/lifecycle_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -99,7 +100,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(completionRequests, 1);
     expect(confirm, findsNothing);
-    expect(find.text('Selesai'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(OrderStatusBadge),
+        matching: find.text('Selesai'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }
