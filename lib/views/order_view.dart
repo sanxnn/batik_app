@@ -69,7 +69,9 @@ class _OrderViewState extends State<OrderView> {
   Future<void> _refund(OrderModel order) async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(builder: (_) => RefundView(orderId: order.id)),
+      MaterialPageRoute(
+        builder: (_) => RefundView(orderId: order.id, order: order),
+      ),
     );
     if (mounted) await context.read<OrderController>().refreshDetail(order.id);
   }

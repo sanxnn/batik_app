@@ -4,7 +4,9 @@ import '../core/utils/api_error.dart';
 import '../models/order_model.dart';
 import '../models/refund_model.dart';
 import '../services/refund_service.dart';
+import '../widgets/common/address_chrome.dart';
 import '../widgets/common/content_state.dart';
+import '../widgets/home/home_style.dart';
 import '../widgets/orders/lifecycle_badge.dart';
 import 'refund_view.dart';
 
@@ -53,7 +55,8 @@ class _RefundHistoryViewState extends State<RefundHistoryView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Riwayat refund')),
+    backgroundColor: HomeStyle.surface,
+    appBar: const AddressAppBar(title: 'Riwayat Refund'),
     body: RefreshIndicator(
       onRefresh: () => _load(refresh: true),
       child: ListView(
