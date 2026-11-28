@@ -13,6 +13,7 @@ class OrderModel {
   final int shippingCost;
   final String? snapToken;
   final String? paymentStatus;
+  final int? paidAmount;
   final String? recipient;
   final String? recipientPhone;
   final String? shippingAddress;
@@ -50,6 +51,7 @@ class OrderModel {
     this.createdAt,
     this.snapToken,
     this.paymentStatus,
+    this.paidAmount,
     this.recipient,
     this.recipientPhone,
     this.shippingAddress,
@@ -92,6 +94,7 @@ class OrderModel {
       shippingCost: _rupiah(pricing['shipping_cost']),
       snapToken: payment['snap_token']?.toString(),
       paymentStatus: payment['payment_status']?.toString(),
+      paidAmount: num.tryParse(payment['amount'].toString())?.toInt(),
       recipient: address['recipient_name']?.toString(),
       recipientPhone: address['phone']?.toString(),
       shippingAddress: addressParts.isEmpty ? null : addressParts,

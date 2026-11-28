@@ -253,12 +253,16 @@ class _RefundViewState extends State<RefundView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Pesanan ${order.number}'),
-                        const SizedBox(height: 8),
-                        const Text('Nominal Pengembalian (Sesuai Pembayaran)'),
-                        Text(
-                          formatRupiah(order.total),
-                          style: theme.textTheme.headlineSmall,
-                        ),
+                        if (order.paidAmount case final amount?) ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Nominal Pengembalian (Sesuai Pembayaran)',
+                          ),
+                          Text(
+                            formatRupiah(amount),
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ],
                       ],
                     ),
                   ),
