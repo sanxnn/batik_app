@@ -6,6 +6,8 @@ import '../models/cart_model.dart';
 import '../widgets/cart/cart_item_card.dart';
 import '../widgets/cart/cart_summary.dart';
 import '../widgets/common/content_state.dart';
+import '../widgets/catalog/catalog_header_buttons.dart';
+import '../widgets/home/home_style.dart';
 import 'checkout_view.dart';
 
 class CartView extends StatefulWidget {
@@ -86,15 +88,39 @@ class _CartViewState extends State<CartView> {
   Widget build(BuildContext context) {
     final cart = context.watch<CartController>();
     final busy = cart.isUpdating || cart.isLoading;
+    final hasStockConflict = cart.items.any((item) => item.exceedsStock);
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Keranjang'),
+        backgroundColor: Colors.white,
+        toolbarHeight: 64,
+        shape: const Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+        automaticallyImplyLeading: false,
+        title: Row(
+          spacing: 8,
+          children: [
+            if (Navigator.canPop(context)) const CatalogBackButton(),
+            Flexible(
+              child: Text(
+                cart.isEmpty ? 'Keranjang' : 'Keranjang (${cart.totalItems})',
+                maxLines: 2,
+                style: HomeStyle.text(18, weight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
         actions: [
           if (!cart.isEmpty)
-            IconButton(
-              tooltip: 'Kosongkan keranjang',
-              onPressed: busy ? null : _remove,
-              icon: const Icon(Icons.delete_sweep_outlined),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  textStyle: HomeStyle.text(13, weight: FontWeight.w600),
+                ),
+                onPressed: busy ? null : _remove,
+                child: const Text('Kosongkan'),
+              ),
             ),
         ],
       ),
@@ -104,8 +130,10 @@ class _CartViewState extends State<CartView> {
         },
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-          itemCount: cart.isEmpty ? 1 : cart.items.length + 1,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          itemCount: cart.isEmpty
+              ? 1
+              : cart.items.length + (hasStockConflict || busy ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             if (cart.isEmpty) {
@@ -130,14 +158,41 @@ class _CartViewState extends State<CartView> {
                 ],
               );
             }
-            if (index == 0) {
+            final hasHeader = hasStockConflict || busy;
+            if (hasHeader && index == 0) {
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '${cart.totalItems} item',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  if (hasStockConflict)
+                    Semantics(
+                      liveRegion: true,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 8,
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 20,
+                                color: Color(0xFF92400E),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  'Jumlah barang melebihi stok yang tersedia. Sesuaikan jumlah atau hapus barang yang habis.',
+                                  style: HomeStyle.text(13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   if (busy)
                     const LinearProgressIndicator(
                       semanticsLabel: 'Memperbarui keranjang',
@@ -145,12 +200,17 @@ class _CartViewState extends State<CartView> {
                 ],
               );
             }
-            final item = cart.items[index - 1];
+            final item = cart.items[hasHeader ? index - 1 : index];
             return CartItemCard(
               key: ValueKey(item.id),
               item: item,
               isUpdating: busy,
-              onQuantityChanged: (value) => _quantity(item, value),
+              onQuantityChanged: (value) => _quantity(
+                item,
+                item.exceedsStock && item.variant.stock > 0
+                    ? item.variant.stock
+                    : value,
+              ),
               onDelete: () => _remove(item),
             );
           },
@@ -159,9 +219,8 @@ class _CartViewState extends State<CartView> {
       bottomNavigationBar: cart.isEmpty
           ? null
           : CartSummary(
-              totalItems: cart.totalItems,
               totalPrice: cart.totalPrice,
-              onCheckout: busy
+              onCheckout: busy || hasStockConflict
                   ? null
                   : () => Navigator.push(
                       context,

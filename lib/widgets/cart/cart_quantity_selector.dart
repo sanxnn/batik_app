@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../home/home_style.dart';
+
 class CartQuantitySelector extends StatelessWidget {
   const CartQuantitySelector({
     super.key,
@@ -18,11 +20,10 @@ class CartQuantitySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -37,7 +38,14 @@ class CartQuantitySelector extends StatelessWidget {
           Semantics(
             label: 'Jumlah $quantity',
             excludeSemantics: true,
-            child: Text('$quantity', style: theme.textTheme.labelLarge),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 24),
+              child: Text(
+                '$quantity',
+                textAlign: TextAlign.center,
+                style: HomeStyle.text(13, weight: FontWeight.w600),
+              ),
+            ),
           ),
           IconButton(
             tooltip: 'Tambah jumlah',

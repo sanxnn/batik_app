@@ -79,7 +79,7 @@ class CartController extends ChangeNotifier {
     required int itemId,
     required int quantity,
   }) async {
-    if (quantity < 1) return false;
+    if (quantity < 1 || _isUpdating || _isLoading) return false;
 
     _isUpdating = true;
     _errorMessage = null;
@@ -91,6 +91,14 @@ class CartController extends ChangeNotifier {
       return true;
     } catch (e) {
       _errorMessage = _getErrorMessage(e);
+      final data = e is DioException ? e.response?.data : null;
+      if (data is Map && data['available_stock'] is num) {
+        try {
+          _cart = await _service.getCart();
+        } catch (_) {
+          // Keep the last successful snapshot and the original update error.
+        }
+      }
       return false;
     } finally {
       _isUpdating = false;
