@@ -6,7 +6,7 @@ import '../controllers/order_controller.dart';
 import '../core/network/payment_launcher.dart';
 import '../models/order_model.dart';
 import '../theme/app_theme.dart';
-import '../widgets/checkout/checkout_steps.dart';
+import '../widgets/checkout/checkout_payment_view.dart';
 import '../widgets/common/content_state.dart';
 import '../widgets/common/form_error.dart';
 import '../widgets/orders/lifecycle_badge.dart';
@@ -78,7 +78,12 @@ class _OrderDetailViewState extends State<OrderDetailView>
   }
 
   Future<void> _pay() async {
-    if (_launchingPayment) return;
+    if (_launchingPayment ||
+        _loading ||
+        _order?.status != 'pending_payment' ||
+        _order?.paymentStatus == 'success') {
+      return;
+    }
     final controller = context.read<OrderController>();
     setState(() => _launchingPayment = true);
     try {
@@ -91,8 +96,15 @@ class _OrderDetailViewState extends State<OrderDetailView>
           : await controller.paymentToken(widget.orderId);
       if (!mounted) return;
       if (token == null || token.isEmpty) {
+        final paymentError = controller.errorMessage;
+        await _refresh();
+        if (!mounted ||
+            _order?.status != 'pending_payment' ||
+            _order?.paymentStatus == 'success') {
+          return;
+        }
         _message(
-          controller.errorMessage ?? 'Pembayaran belum tersedia. Coba lagi.',
+          paymentError ?? 'Pembayaran belum tersedia. Coba lagi.',
           error: true,
         );
         return;
@@ -211,6 +223,15 @@ class _OrderDetailViewState extends State<OrderDetailView>
     }
   }
 
+  Future<void> _copyOrderNumber(String number) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: number));
+      if (mounted) _message('Nomor pesanan disalin.');
+    } catch (_) {
+      if (mounted) _message('Nomor pesanan tidak dapat disalin.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = _order;
@@ -218,6 +239,28 @@ class _OrderDetailViewState extends State<OrderDetailView>
         _loading ||
         _launchingPayment ||
         context.watch<OrderController>().isSaving;
+    if (widget.checkoutPaymentStep && order != null) {
+      return CheckoutPaymentView(
+        order: order,
+        busy: busy,
+        launchingPayment: _launchingPayment,
+        refreshError: _refreshError,
+        onPay: _pay,
+        onRefresh: _refresh,
+        onCancel: _cancel,
+        onCopy: () => _copyOrderNumber(order.number),
+        onDetails: () => Navigator.pushReplacement<void, void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OrderDetailView(
+              orderId: order.id,
+              initialOrder: order,
+              initialSnapToken: _paymentToken,
+            ),
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final payment = switch (order?.paymentStatus) {
       'success' => 'Berhasil',
@@ -248,50 +291,41 @@ class _OrderDetailViewState extends State<OrderDetailView>
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                if (widget.checkoutPaymentStep) ...[
-                  const CheckoutSteps(step: 3),
-                  const SizedBox(height: 16),
-                ],
                 if (_loading)
                   const LinearProgressIndicator(
                     semanticsLabel: 'Memperbarui pesanan',
                   ),
                 if (_refreshError case final message?) FormError(message),
-                _section(
-                  context,
-                  widget.checkoutPaymentStep ? 'Pesanan dibuat' : order.number,
-                  [
-                    if (widget.checkoutPaymentStep) Text(order.number),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OrderStatusBadge(status: order.status),
+                _section(context, order.number, [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OrderStatusBadge(status: order.status),
+                  ),
+                  if (payment != null) Text('Pembayaran: $payment'),
+                  if (order.status == 'pending_payment' &&
+                      order.paymentStatus != 'success') ...[
+                    _amount('Total pesanan', order.total, strong: true),
+                    FilledButton.icon(
+                      onPressed: busy ? null : _pay,
+                      icon: const Icon(Icons.payments_outlined),
+                      label: Text(
+                        _launchingPayment
+                            ? 'Membuka pembayaran…'
+                            : 'Lanjutkan pembayaran',
+                      ),
                     ),
-                    if (payment != null) Text('Pembayaran: $payment'),
-                    if (order.status == 'pending_payment' &&
-                        order.paymentStatus != 'success') ...[
-                      _amount('Total pesanan', order.total, strong: true),
-                      FilledButton.icon(
-                        onPressed: busy ? null : _pay,
-                        icon: const Icon(Icons.payments_outlined),
-                        label: Text(
-                          _launchingPayment
-                              ? 'Membuka pembayaran…'
-                              : 'Lanjutkan pembayaran',
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: busy ? null : _cancel,
-                        child: const Text('Batalkan pesanan'),
-                      ),
-                    ],
-                    if (order.canComplete)
-                      FilledButton.icon(
-                        onPressed: busy ? null : _complete,
-                        icon: const Icon(Icons.done_rounded),
-                        label: const Text('Konfirmasi pesanan diterima'),
-                      ),
+                    TextButton(
+                      onPressed: busy ? null : _cancel,
+                      child: const Text('Batalkan pesanan'),
+                    ),
                   ],
-                ),
+                  if (order.canComplete)
+                    FilledButton.icon(
+                      onPressed: busy ? null : _complete,
+                      icon: const Icon(Icons.done_rounded),
+                      label: const Text('Konfirmasi pesanan diterima'),
+                    ),
+                ]),
                 _section(context, 'Perjalanan pesanan', [
                   OrderTimeline(
                     status: order.status,

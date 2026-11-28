@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/utils/api_error.dart';
@@ -58,12 +59,15 @@ class OrderController extends ChangeNotifier {
     }
   }
 
+  bool checkoutNeedsVerification = false;
+
   Future<CheckoutResult?> checkout({
     required int addressId,
     String? voucherCode,
     String? notes,
   }) async {
     if (isSaving) return null;
+    checkoutNeedsVerification = false;
     isSaving = true;
     errorMessage = null;
     notifyListeners();
@@ -79,6 +83,8 @@ class OrderController extends ChangeNotifier {
       ];
       return result;
     } catch (error) {
+      final status = error is DioException ? error.response?.statusCode : null;
+      checkoutNeedsVerification = status == null || status >= 500;
       errorMessage = apiErrorMessage(error);
       return null;
     } finally {
