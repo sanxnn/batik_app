@@ -61,6 +61,13 @@ class _EditProfileViewState extends State<EditProfileView> {
 
   Future<void> _handleUpdate() async {
     if (!_formKey.currentState!.validate()) return;
+    final birthDate = _birthDate;
+    if (birthDate == null) {
+      setState(
+        () => _submitError = 'Isi tanggal lahir untuk menyimpan profil.',
+      );
+      return;
+    }
 
     final controller = context.read<AuthController>();
     if (controller.isLoading) return;
@@ -70,7 +77,7 @@ class _EditProfileViewState extends State<EditProfileView> {
       name: _nameCtrl.text.trim(),
       email: _emailCtrl.text.trim(),
       gender: _gender,
-      birthDate: _birthDate!,
+      birthDate: birthDate,
       phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
     );
 
