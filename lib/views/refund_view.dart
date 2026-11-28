@@ -60,12 +60,13 @@ class _RefundViewState extends State<RefundView> {
     });
     try {
       final refund = await action();
-      if (mounted)
-        setState(() {
-          if (_refund?.id != refund.id)
-            _evidence = _service.evidence(refund.id);
-          _refund = refund;
-        });
+      if (!mounted) return;
+      setState(() {
+        if (_refund?.id != refund.id) {
+          _evidence = _service.evidence(refund.id);
+        }
+        _refund = refund;
+      });
     } catch (error) {
       if (mounted) setState(() => _error = apiErrorMessage(error));
     } finally {

@@ -195,8 +195,9 @@ class _CheckoutViewState extends State<CheckoutView> {
 
   Future<void> _retryCheckout() async {
     final attempt = _pendingCheckout;
-    if (_busy || attempt == null || context.read<OrderController>().isSaving)
+    if (_busy || attempt == null || context.read<OrderController>().isSaving) {
       return;
+    }
     setState(() => _submitting = true);
     try {
       await _submitOrder(attempt);
