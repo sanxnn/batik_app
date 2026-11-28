@@ -8,6 +8,7 @@ class AuthButton extends StatelessWidget {
     this.isLoading = false,
     this.outlined = false,
     this.icon,
+    this.style,
   });
 
   final String text;
@@ -15,6 +16,7 @@ class AuthButton extends StatelessWidget {
   final bool isLoading;
   final bool outlined;
   final IconData? icon;
+  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +41,7 @@ class AuthButton extends StatelessWidget {
       width: double.infinity,
       child: outlined
           ? OutlinedButton(onPressed: action, child: content)
-          : FilledButton(onPressed: action, child: content),
+          : FilledButton(onPressed: action, style: style, child: content),
     );
   }
 }

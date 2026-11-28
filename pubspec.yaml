@@ -30,6 +30,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_svg: ^2.2.3
   dio: ^5.4.0
   shared_preferences: ^2.2.2
   flutter_dotenv: ^5.1.0
@@ -69,6 +70,8 @@ flutter:
   
   assets:
     - assets/images/
+    - assets/images/login/
+    - assets/fonts/OFL-PlusJakartaSans.txt
     - assets/fonts/OFL-InstrumentSans.txt
     - .env
   fonts:
@@ -81,6 +84,14 @@ flutter:
         - asset: assets/fonts/InstrumentSans-600.ttf
           weight: 600
         - asset: assets/fonts/InstrumentSans-700.ttf
+          weight: 700
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
           weight: 700
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
