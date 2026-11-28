@@ -10,9 +10,14 @@ import '../catalog/catalog_image.dart';
 import 'home_style.dart';
 
 class HomeProductCard extends StatelessWidget {
-  const HomeProductCard({super.key, required this.product});
+  const HomeProductCard({
+    super.key,
+    required this.product,
+    this.catalog = false,
+  });
 
   final ProductModel product;
+  final bool catalog;
 
   @override
   Widget build(BuildContext context) {
@@ -23,17 +28,58 @@ class HomeProductCard extends StatelessWidget {
         : preOrder
         ? ('Pre-Order', const Color(0xFFFEF3C7))
         : ('Stok Habis', HomeStyle.surface);
+    final unavailable = !inStock && !preOrder;
+    return CatalogGridCard(
+      name: product.name,
+      image: product.imageUrl,
+      badge: label,
+      badgeColor: unavailable && catalog ? const Color(0xFFFEE2E2) : color,
+      price: product.variants.isEmpty ? null : product.formattedPrice,
+      muted: catalog && unavailable,
+      alignPrices: catalog,
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ProductDetailView(product: product),
+        ),
+      ),
+    );
+  }
+}
+
+class CatalogGridCard extends StatelessWidget {
+  const CatalogGridCard({
+    super.key,
+    required this.name,
+    required this.image,
+    required this.badge,
+    required this.badgeColor,
+    required this.price,
+    required this.onTap,
+    this.muted = false,
+    this.alignPrices = true,
+  });
+
+  final String name;
+  final String image;
+  final String badge;
+  final Color badgeColor;
+  final String? price;
+  final VoidCallback onTap;
+  final bool muted;
+  final bool alignPrices;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = muted ? HomeStyle.muted : HomeStyle.ink;
+    final title = HomeStyle.text(15, weight: FontWeight.w600, color: ink);
+    final priceText = price;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => ProductDetailView(product: product),
-          ),
-        ),
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -43,8 +89,8 @@ class HomeProductCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: CatalogImage(
-                    url: product.imageUrl,
-                    label: product.name,
+                    url: image,
+                    label: name,
                     placeholderColor: HomeStyle.surface,
                   ),
                 ),
@@ -53,31 +99,42 @@ class HomeProductCard extends StatelessWidget {
             const SizedBox(height: 8),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: color,
+                color: badgeColor,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 child: Text(
-                  label,
+                  badge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: HomeStyle.text(12, weight: FontWeight.w600),
                 ),
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              product.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: HomeStyle.text(15, weight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
-            if (product.variants.isNotEmpty)
-              Text(
-                product.formattedPrice,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: alignPrices
+                    ? MediaQuery.textScalerOf(context).scale(15) *
+                          2 *
+                          title.height!
+                    : 0,
+              ),
+              child: Text(
+                name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: HomeStyle.text(18, weight: FontWeight.w700),
+                style: title,
+              ),
+            ),
+            const SizedBox(height: 4),
+            if (priceText != null)
+              Text(
+                priceText,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: HomeStyle.text(18, weight: FontWeight.w700, color: ink),
               ),
           ],
         ),

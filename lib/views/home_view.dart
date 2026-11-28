@@ -13,6 +13,7 @@ import '../widgets/home/home_style.dart';
 import '../widgets/home/home_catalog_cards.dart';
 import '../widgets/product/product_card.dart';
 import 'custom_order_view.dart';
+import 'product_catalog_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key, required this.onCart, required this.onOrders});
@@ -26,7 +27,6 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   final _search = TextEditingController();
-  final _catalogHeading = GlobalKey();
   final _bundleHeading = GlobalKey();
   Timer? _debounce;
   bool _showAll = false;
@@ -193,7 +193,6 @@ class _HomeViewState extends State<HomeView> {
             if (!bundleOnly) ...[
               SliverToBoxAdapter(
                 child: _heading(
-                  key: _catalogHeading,
                   title: products.searchQuery.isNotEmpty
                       ? 'Hasil pencarian produk'
                       : (category?.name ??
@@ -348,10 +347,13 @@ class _HomeViewState extends State<HomeView> {
   }
 
   void _openCatalog() {
-    setState(() => _showAll = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scrollTo(_catalogHeading);
-    });
+    final query = _search.text.trim();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ProductCatalogView(initialSearch: query),
+      ),
+    );
   }
 
   void _openBundles() {
@@ -369,22 +371,20 @@ class _HomeViewState extends State<HomeView> {
     });
   }
 
-  Widget _heading({required Key key, required String title, Widget? action}) =>
-      Padding(
-        key: key,
-        padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                style: HomeStyle.text(18, weight: FontWeight.w700),
-              ),
-            ),
-            ?action,
-          ],
+  Widget _heading({required String title, Widget? action}) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: HomeStyle.text(18, weight: FontWeight.w700),
+          ),
         ),
-      );
+        ?action,
+      ],
+    ),
+  );
 
   Widget _filter(String label, bool selected, VoidCallback onTap) => Padding(
     padding: const EdgeInsets.only(right: 12),

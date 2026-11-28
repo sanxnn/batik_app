@@ -20,8 +20,10 @@ class BundleController extends ChangeNotifier {
 
   bool get canLoadMore => _page < _lastPage && !isLoading;
 
-  Future<void> search(String query) {
-    if (_search == query && (_page > 0 || isLoading)) return Future.value();
+  Future<void> search(String query, {bool refresh = false}) {
+    if (!refresh && _search == query && (_page > 0 || isLoading)) {
+      return Future.value();
+    }
     _search = query;
     return load(refresh: true);
   }
@@ -53,5 +55,11 @@ class BundleController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
   }
 }

@@ -6,6 +6,8 @@ import 'package:batik_app/controllers/product_controller.dart';
 import 'package:batik_app/core/network/api_client.dart';
 import 'package:batik_app/theme/app_theme.dart';
 import 'package:batik_app/views/home_view.dart';
+import 'package:batik_app/views/product_catalog_view.dart';
+import 'package:batik_app/views/product_detail.dart';
 import 'package:batik_app/views/main_view.dart';
 import 'package:batik_app/widgets/catalog/catalog_add_button.dart';
 import 'package:dio/dio.dart';
@@ -151,8 +153,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(explore);
       await tester.pumpAndSettle();
-      expect(find.text('Katalog Produk'), findsOneWidget);
-      expect(scroll.pixels, greaterThan(0));
+      expect(find.byType(ProductCatalogView), findsOneWidget);
+      expect(find.text('Menampilkan 16 produk'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
 
       scroll.jumpTo(0);
       await tester.pumpAndSettle();
@@ -162,8 +166,134 @@ void main() {
       await tester.tap(bundleShortcut);
       await tester.pumpAndSettle();
       expect(find.text('Paket Bundling'), findsOneWidget);
-      expect(find.text('Katalog Produk'), findsNothing);
+      expect(find.byType(ProductCatalogView), findsNothing);
 
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'catalog filters loaded stock and detail adds the selected variant',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 970));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final product = <String, dynamic>{
+        'id': 11,
+        'name': 'Kemeja Parang',
+        'slug': 'kemeja-parang',
+        'description': 'Katun primisima.',
+        'category': {'id': 2, 'name': 'Kemeja', 'slug': 'kemeja'},
+        'variants': [
+          {'id': 31, 'sku': 'SKU-31', 'name': 'S', 'price': 200000, 'stock': 3},
+          {'id': 32, 'sku': 'SKU-32', 'name': 'M', 'price': 215000, 'stock': 2},
+          {
+            'id': 33,
+            'sku': 'SKU-33',
+            'name': 'XL',
+            'price': 230000,
+            'stock': 0,
+          },
+        ],
+      };
+      final preOrder = <String, dynamic>{
+        'id': 12,
+        'name': 'Batik Klasik',
+        'slug': 'batik-klasik',
+        'category': {'id': 1, 'name': 'Batik', 'slug': 'batik'},
+        'variants': [
+          {
+            'id': 34,
+            'sku': 'SKU-34',
+            'name': 'Kain',
+            'price': 340000,
+            'stock': 0,
+          },
+        ],
+      };
+      Object? cartPayload;
+      final intercept = InterceptorsWrapper(
+        onRequest: (request, handler) {
+          final data = switch (request.path) {
+            '/products' => {
+              'data': {
+                'data': [product, preOrder],
+                'current_page': 1,
+                'last_page': 1,
+              },
+            },
+            '/bundles' => {'data': <Object>[]},
+            '/products/11' => {'data': product},
+            '/cart/items' => {
+              'data': {'id': 1, 'items': <Object>[]},
+            },
+            _ => throw StateError('Unexpected request ${request.path}'),
+          };
+          if (request.path == '/products' || request.path == '/bundles') {
+            expect(request.queryParameters, {'search': 'batik', 'page': 1});
+          }
+          if (request.path == '/cart/items') {
+            expect(request.method, 'POST');
+            cartPayload = request.data;
+          }
+          handler.resolve(Response(requestOptions: request, data: data));
+        },
+      );
+      final dio = ApiClient.instance.dio;
+      dio.interceptors.add(intercept);
+      addTearDown(() => dio.interceptors.remove(intercept));
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => CartController(),
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const ProductCatalogView(initialSearch: 'batik'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Menampilkan 2 produk'), findsOneWidget);
+      final preOrderFilter = find.widgetWithText(FilledButton, 'Pre-Order');
+      await tester.ensureVisible(preOrderFilter);
+      await tester.pumpAndSettle();
+      await tester.tap(preOrderFilter);
+      await tester.pumpAndSettle();
+      expect(find.text('Batik Klasik'), findsOneWidget);
+      expect(find.text('Kemeja Parang'), findsNothing);
+      final availableFilter = find.widgetWithText(FilledButton, 'Tersedia');
+      await tester.ensureVisible(availableFilter);
+      await tester.pumpAndSettle();
+      await tester.tap(availableFilter);
+      await tester.pumpAndSettle();
+      expect(find.text('Batik Klasik'), findsNothing);
+      await tester.tap(find.text('Kemeja Parang'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductDetailView), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'XL'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.widgetWithText(OutlinedButton, 'M'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stok Tersedia (2)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tambah jumlah'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is IconButton && widget.tooltip == 'Tambah jumlah',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Tambah ke Keranjang'));
+      await tester.pumpAndSettle();
+      expect(cartPayload, {'product_variant_id': 32, 'quantity': 2});
       expect(tester.takeException(), isNull);
     },
   );
