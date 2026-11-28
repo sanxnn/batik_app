@@ -115,7 +115,12 @@ void main() {
         tester.widget<NavigationBar>(bar).animationDuration,
         Duration.zero,
       );
-      final search = tester.widget<EditableText>(find.byType(EditableText));
+      final search = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(HomeView),
+          matching: find.byType(EditableText),
+        ),
+      );
       search.focusNode.requestFocus();
       await tester.pumpAndSettle();
 
