@@ -12,12 +12,16 @@ class CatalogAddButton extends StatefulWidget {
     this.quantity = 1,
     this.label = 'Tambah ke keranjang',
     this.compact = false,
+    this.addIcon,
+    this.style,
   });
 
   final int? variantId;
   final int quantity;
   final String label;
   final bool compact;
+  final Widget? addIcon;
+  final ButtonStyle? style;
 
   @override
   State<CatalogAddButton> createState() => _CatalogAddButtonState();
@@ -90,7 +94,11 @@ class _CatalogAddButtonState extends State<CatalogAddButton> {
           )
         : _added
         ? const Icon(Icons.check_rounded, key: ValueKey('added'))
-        : const Icon(Icons.add_shopping_cart_rounded, key: ValueKey('add'));
+        : KeyedSubtree(
+            key: const ValueKey('add'),
+            child:
+                widget.addIcon ?? const Icon(Icons.add_shopping_cart_rounded),
+          );
     final icon = reduceMotion
         ? glyph
         : AnimatedSwitcher(
@@ -101,6 +109,11 @@ class _CatalogAddButtonState extends State<CatalogAddButton> {
     if (widget.compact) {
       return IconButton(tooltip: label, onPressed: action, icon: icon);
     }
-    return FilledButton.icon(onPressed: action, icon: icon, label: Text(label));
+    return FilledButton.icon(
+      onPressed: action,
+      icon: icon,
+      label: Text(label),
+      style: widget.style,
+    );
   }
 }
