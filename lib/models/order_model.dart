@@ -14,6 +14,7 @@ class OrderModel {
   final String? snapToken;
   final String? paymentStatus;
   final String? recipient;
+  final String? recipientPhone;
   final String? shippingAddress;
   final List<OrderItemModel> items;
   final String? courier;
@@ -50,6 +51,7 @@ class OrderModel {
     this.snapToken,
     this.paymentStatus,
     this.recipient,
+    this.recipientPhone,
     this.shippingAddress,
     this.courier,
     this.trackingNumber,
@@ -91,6 +93,7 @@ class OrderModel {
       snapToken: payment['snap_token']?.toString(),
       paymentStatus: payment['payment_status']?.toString(),
       recipient: address['recipient_name']?.toString(),
+      recipientPhone: address['phone']?.toString(),
       shippingAddress: addressParts.isEmpty ? null : addressParts,
       courier: shipping['courier']?.toString(),
       trackingNumber: shipping['resi_number']?.toString(),

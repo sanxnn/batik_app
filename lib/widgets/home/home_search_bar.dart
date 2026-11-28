@@ -8,17 +8,21 @@ class HomeSearchBar extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     required this.onSubmitted,
+    this.hint = 'Cari motif batik, kemeja, bundling...',
+    this.label = 'Cari produk batik',
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
+  final String hint;
+  final String label;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: controller,
     builder: (context, value, _) => Semantics(
-      label: 'Cari produk batik',
+      label: label,
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -26,7 +30,7 @@ class HomeSearchBar extends StatelessWidget {
         style: HomeStyle.text(13),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Cari motif batik, kemeja, bundling...',
+          hintText: hint,
           hintMaxLines: 1,
           hintStyle: HomeStyle.text(13, color: HomeStyle.muted),
           fillColor: HomeStyle.surface,
