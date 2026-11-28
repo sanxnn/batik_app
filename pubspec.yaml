@@ -71,6 +71,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/login/
+    - assets/images/home/
     - assets/fonts/OFL-PlusJakartaSans.txt
     - assets/fonts/OFL-InstrumentSans.txt
     - .env

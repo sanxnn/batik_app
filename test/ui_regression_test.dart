@@ -119,7 +119,7 @@ void main() {
 
       Finder tab(String label) =>
           find.descendant(of: bar, matching: find.text(label));
-      await tester.tap(tab('Keranjang'));
+      await tester.tap(find.byTooltip('Keranjang'));
       await tester.pumpAndSettle();
       expect(find.text('Keranjang masih kosong.'), findsOneWidget);
       expect(search.focusNode.hasFocus, isFalse);
@@ -144,6 +144,26 @@ void main() {
       await tester.tap(tab('Beranda'));
       await tester.pumpAndSettle();
       expect(scroll.pixels, offset);
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      final explore = find.text('Jelajahi Koleksi');
+      await tester.ensureVisible(explore);
+      await tester.pumpAndSettle();
+      await tester.tap(explore);
+      await tester.pumpAndSettle();
+      expect(find.text('Katalog Produk'), findsOneWidget);
+      expect(scroll.pixels, greaterThan(0));
+
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      final bundleShortcut = find.text('Paket Bundling Hemat');
+      await tester.ensureVisible(bundleShortcut);
+      await tester.pumpAndSettle();
+      await tester.tap(bundleShortcut);
+      await tester.pumpAndSettle();
+      expect(find.text('Paket Bundling'), findsOneWidget);
+      expect(find.text('Katalog Produk'), findsNothing);
+
       expect(tester.takeException(), isNull);
     },
   );
