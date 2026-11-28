@@ -11,7 +11,9 @@ import '../models/custom_order_model.dart';
 import '../models/order_model.dart';
 import '../widgets/auth/auth_button.dart';
 import '../widgets/catalog/catalog_image.dart';
+import '../widgets/common/address_chrome.dart';
 import '../widgets/common/content_state.dart';
+import '../widgets/home/home_style.dart';
 import '../widgets/common/form_error.dart';
 import '../widgets/orders/lifecycle_badge.dart';
 import 'address_view.dart';
@@ -31,6 +33,7 @@ class _CustomOrderViewState extends State<CustomOrderView> {
   String? _submitError;
   List<XFile> _attachments = [];
   bool _pickingFiles = false;
+  bool _showHistory = false;
 
   Future<List<XFile>> _pickFiles(int limit) async {
     setState(() => _pickingFiles = true);
@@ -140,7 +143,10 @@ class _CustomOrderViewState extends State<CustomOrderView> {
       return;
     }
     _description.clear();
-    setState(() => _attachments = []);
+    setState(() {
+      _attachments = [];
+      _showHistory = true;
+    });
     _message('Permintaan custom order berhasil dikirim.');
   }
 
@@ -162,9 +168,11 @@ class _CustomOrderViewState extends State<CustomOrderView> {
         );
         return;
       }
-      final selection = await showDialog<({int addressId, String notes})>(
-        context: context,
-        builder: (_) => _QuotationDialog(addresses: addresses, order: order),
+      final selection = await Navigator.push<({int addressId, String notes})>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _QuotationView(addresses: addresses, order: order),
+        ),
       );
       if (!mounted || selection == null) return;
       final controller = context.read<CustomOrderController>();
@@ -205,14 +213,46 @@ class _CustomOrderViewState extends State<CustomOrderView> {
     final busy = controller.isSaving || _pickingFiles || _preparingQuote;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Custom Order')),
-      body: RefreshIndicator(
-        onRefresh: () => controller.load(refresh: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
+      backgroundColor: HomeStyle.surface,
+      appBar: const AddressAppBar(title: 'Pesanan Custom Batik'),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Ajukan Custom')),
+                  ButtonSegment(value: true, label: Text('Riwayat')),
+                ],
+                selected: {_showHistory},
+                onSelectionChanged: busy
+                    ? null
+                    : (value) => setState(() => _showHistory = value.single),
+              ),
+            ),
+          ),
+          Expanded(child: _buildTab(controller, busy, theme)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTab(
+    CustomOrderController controller,
+    bool busy,
+    ThemeData theme,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () => controller.load(refresh: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          if (!_showHistory)
             Card.outlined(
               margin: EdgeInsets.zero,
               child: Padding(
@@ -222,50 +262,41 @@ class _CustomOrderViewState extends State<CustomOrderView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Ajukan pesanan custom',
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Jelaskan motif, warna, dan ukuran agar admin bisa menyiapkan penawaran.',
-                      ),
-                      const SizedBox(height: 16),
                       TextFormField(
                         controller: _description,
                         enabled: !busy,
-                        minLines: 3,
+                        maxLength: 1000,
+                        minLines: 4,
                         maxLines: 6,
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         validator: (value) => (value?.trim().length ?? 0) < 10
                             ? 'Isi minimal 10 karakter.'
                             : null,
                         decoration: const InputDecoration(
-                          labelText: 'Deskripsi pesanan',
+                          labelText: 'Deskripsi & Spesifikasi Batik',
+                          alignLabelWithHint: true,
                         ),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Lampiran (opsional)',
+                        'Gambar Referensi (Opsional)',
                         style: theme.textTheme.titleSmall,
                       ),
                       const Text('Maksimal 5 foto · 2 MB per foto'),
                       const SizedBox(height: 6),
                       OutlinedButton.icon(
-                        onPressed: busy
+                        onPressed: busy || _attachments.length >= 5
                             ? null
                             : () async {
-                                final files = await _pickFiles(5);
+                                final files = await _pickFiles(
+                                  5 - _attachments.length,
+                                );
                                 if (mounted && files.isNotEmpty) {
-                                  setState(() => _attachments = files);
+                                  setState(() => _attachments.addAll(files));
                                 }
                               },
-                        icon: const Icon(Icons.attach_file_rounded),
-                        label: Text(
-                          _attachments.isEmpty
-                              ? 'Pilih lampiran'
-                              : 'Ganti lampiran',
-                        ),
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: const Text('Tambah Foto'),
                       ),
                       for (final file in _attachments)
                         ListTile(
@@ -283,7 +314,7 @@ class _CustomOrderViewState extends State<CustomOrderView> {
                       const SizedBox(height: 12),
                       if (_submitError case final message?) FormError(message),
                       AuthButton(
-                        text: 'Kirim custom order',
+                        text: 'Kirim Pengajuan Custom',
                         onPressed: busy ? null : _create,
                         isLoading: controller.isSaving,
                       ),
@@ -292,9 +323,7 @@ class _CustomOrderViewState extends State<CustomOrderView> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-            Text('Riwayat custom order', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
+          if (_showHistory) ...[
             if (controller.isLoading)
               const LinearProgressIndicator(
                 semanticsLabel: 'Memuat custom order',
@@ -315,7 +344,7 @@ class _CustomOrderViewState extends State<CustomOrderView> {
                 child: const Text('Muat lainnya'),
               ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -402,16 +431,16 @@ class _CustomOrderViewState extends State<CustomOrderView> {
   }
 }
 
-class _QuotationDialog extends StatefulWidget {
+class _QuotationView extends StatefulWidget {
   final AddressController addresses;
   final CustomOrderModel order;
-  const _QuotationDialog({required this.addresses, required this.order});
+  const _QuotationView({required this.addresses, required this.order});
 
   @override
-  State<_QuotationDialog> createState() => _QuotationDialogState();
+  State<_QuotationView> createState() => _QuotationViewState();
 }
 
-class _QuotationDialogState extends State<_QuotationDialog> {
+class _QuotationViewState extends State<_QuotationView> {
   late int _addressId =
       widget.addresses.primaryAddress?.id ??
       widget.addresses.addresses.first.id;
@@ -424,57 +453,82 @@ class _QuotationDialogState extends State<_QuotationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Setujui penawaran'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.order.estimatedPrice case final price?)
-            Text(
-              'Penawaran ${formatRupiah(price)}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            initialValue: _addressId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Alamat pengiriman'),
-            items: [
-              for (final address in widget.addresses.addresses)
-                DropdownMenuItem(
-                  value: address.id,
-                  child: Text(
-                    '${address.label} • ${address.recipientName} • ${address.detail}',
-                    overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: HomeStyle.surface,
+    appBar: const AddressAppBar(title: 'Detail Pengajuan Custom'),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(widget.order.referenceNumber),
+        Text(widget.order.statusLabel),
+        const Divider(),
+        Text(
+          'Penawaran dari Admin Mitra',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (widget.order.estimatedPrice case final price?)
+          Text('Estimasi harga: ${formatRupiah(price)}'),
+        if (widget.order.estimatedTime case final time?)
+          Text('Estimasi pengerjaan: $time'),
+        if (widget.order.adminNotes case final notes?)
+          Text('Catatan admin: $notes'),
+        const Divider(),
+        Text(
+          'Spesifikasi Anda',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Text(widget.order.description),
+        if (widget.order.attachmentPaths.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (index, path) in widget.order.attachmentPaths.indexed)
+                SizedBox.square(
+                  dimension: 78,
+                  child: CatalogImage(
+                    url: productImageUrl(path),
+                    label: 'Lampiran ${index + 1}',
                   ),
                 ),
             ],
-            onChanged: (value) {
-              if (value != null) _addressId = value;
-            },
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _notes,
-            decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
-          ),
-          const Text(
-            'Harga akhir mencakup ongkir yang dihitung setelah penawaran disetujui.',
-          ),
-        ],
-      ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<int>(
+          initialValue: _addressId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Alamat pengiriman'),
+          items: [
+            for (final address in widget.addresses.addresses)
+              DropdownMenuItem(
+                value: address.id,
+                child: Text(
+                  '${address.label} • ${address.recipientName} • ${address.detail}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) _addressId = value;
+          },
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _notes,
+          decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+        ),
+        const Text(
+          'Harga akhir mencakup ongkir yang dihitung setelah penawaran disetujui.',
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Kembali'),
-      ),
-      FilledButton(
+    bottomNavigationBar: AddressFooter(
+      child: FilledButton(
+        style: AddressFooter.buttonStyle,
         onPressed: () =>
             Navigator.pop(context, (addressId: _addressId, notes: _notes.text)),
-        child: const Text('Setujui dan buat pesanan'),
+        child: const Text('Setujui & Lanjut Bayar'),
       ),
-    ],
+    ),
   );
 }
