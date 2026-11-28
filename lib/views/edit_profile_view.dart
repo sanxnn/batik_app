@@ -41,7 +41,7 @@ class _EditProfileViewState extends State<EditProfileView> {
       final user = context.read<AuthController>().user;
       if (user != null) {
         _nameCtrl.text = user.name;
-        _emailCtrl.text = user.email;
+        _emailCtrl.text = user.pendingEmail ?? user.email;
         _phoneCtrl.text = user.phone ?? '';
         _gender = user.gender == 'Female' ? 'Female' : 'Male';
         _birthDate = user.birthDate;
@@ -86,12 +86,13 @@ class _EditProfileViewState extends State<EditProfileView> {
       const SnackBar(content: Text('Profil berhasil diperbarui.')),
     );
 
-    if (controller.user?.isEmailVerified == false) {
+    final verificationEmail = controller.pendingVerificationEmail;
+    if (verificationEmail != null) {
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/verify-email',
         (_) => false,
-        arguments: controller.user!.email,
+        arguments: verificationEmail,
       );
     } else {
       Navigator.pop(context);

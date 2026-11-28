@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'session_notifier.dart';
 
 import '../models/category_model.dart';
 import '../models/product_model.dart';
 import '../services/product_service.dart';
 
-class ProductController extends ChangeNotifier {
+class ProductController extends SessionNotifier {
   final ProductService _service;
   ProductController({ProductService? service})
     : _service = service ?? ProductService();

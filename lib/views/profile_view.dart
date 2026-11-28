@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../controllers/address_controller.dart';
 import '../controllers/auth_controller.dart';
-import '../controllers/cart_controller.dart';
-import '../controllers/order_controller.dart';
+import '../core/network/token_store.dart';
 import 'address_view.dart';
+import 'auth/forgot_password_view.dart';
 import 'custom_order_view.dart';
 import 'edit_profile_view.dart';
 import 'refund_history_view.dart';
@@ -38,11 +37,7 @@ class ProfileView extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     await context.read<AuthController>().logout();
-    if (!context.mounted) return;
-    context.read<CartController>().clearLocal();
-    context.read<AddressController>().clearLocal();
-    context.read<OrderController>().clear();
-    Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    if (context.mounted) TokenStore.instance.endSession();
   }
 
   @override
@@ -137,6 +132,14 @@ class ProfileView extends StatelessWidget {
                   Icons.location_on_outlined,
                   'Daftar Alamat Pengiriman',
                   const AddressView(),
+                ),
+                const Divider(height: 1),
+                _link(
+                  context,
+                  Icons.lock_outline,
+                  'Ubah Kata Sandi',
+                  ForgotPasswordView(initialEmail: user?.email ?? ''),
+                  enabled: user != null,
                 ),
               ],
             ),

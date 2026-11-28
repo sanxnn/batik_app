@@ -55,9 +55,13 @@ class OrderService {
     required int addressId,
     String? voucherCode,
     String? notes,
+    String? idempotencyKey,
   }) async {
     final response = await _dio.post(
       '/orders',
+      options: idempotencyKey == null
+          ? null
+          : Options(headers: {'Idempotency-Key': idempotencyKey}),
       data: {
         'address_id': addressId,
         if (voucherCode != null && voucherCode.isNotEmpty)

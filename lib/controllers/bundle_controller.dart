@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'session_notifier.dart';
 
 import '../core/utils/api_error.dart';
 import '../models/bundle_model.dart';
 import '../services/bundle_service.dart';
 
-class BundleController extends ChangeNotifier {
+class BundleController extends SessionNotifier {
   final BundleService service;
 
   BundleController({BundleService? service})

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:provider/provider.dart';
@@ -5,14 +7,13 @@ import 'package:provider/provider.dart';
 import '../controllers/address_controller.dart';
 import '../controllers/custom_order_controller.dart';
 import '../theme/app_theme.dart';
-import '../core/network/image_url.dart';
 import '../core/utils/image_files.dart';
 import '../models/custom_order_model.dart';
 import '../models/order_model.dart';
 import '../widgets/auth/auth_button.dart';
-import '../widgets/catalog/catalog_image.dart';
 import '../widgets/common/address_chrome.dart';
 import '../widgets/common/content_state.dart';
+import '../widgets/checkout/checkout_panel.dart';
 import '../widgets/home/home_style.dart';
 import '../widgets/common/form_error.dart';
 import '../widgets/orders/lifecycle_badge.dart';
@@ -161,24 +162,20 @@ class _CustomOrderViewState extends State<CustomOrderView> {
         _message(addresses.errorMessage!, error: true);
         return;
       }
-      if (addresses.addresses.isEmpty) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AddressView()),
-        );
-        return;
-      }
-      final selection = await Navigator.push<({int addressId, String notes})>(
+      final selection = await Navigator.push<({int? addressId, String notes})>(
         context,
-        MaterialPageRoute(
-          builder: (_) => _QuotationView(addresses: addresses, order: order),
-        ),
+        MaterialPageRoute(builder: (_) => _QuotationView(order: order)),
       );
       if (!mounted || selection == null) return;
+      final addressId = selection.addressId;
+      if (addressId == null) {
+        await _cancel(order);
+        return;
+      }
       final controller = context.read<CustomOrderController>();
       final orderId = await controller.approve(
         order.id,
-        addressId: selection.addressId,
+        addressId: addressId,
         notes: selection.notes,
       );
       if (!mounted) return;
@@ -391,8 +388,8 @@ class _CustomOrderViewState extends State<CustomOrderView> {
                     borderRadius: BorderRadius.circular(8),
                     child: SizedBox.square(
                       dimension: 78,
-                      child: CatalogImage(
-                        url: productImageUrl(path),
+                      child: _AttachmentThumbnail(
+                        path: path,
                         label: 'Lampiran ${index + 1}',
                       ),
                     ),
@@ -432,18 +429,31 @@ class _CustomOrderViewState extends State<CustomOrderView> {
 }
 
 class _QuotationView extends StatefulWidget {
-  final AddressController addresses;
   final CustomOrderModel order;
-  const _QuotationView({required this.addresses, required this.order});
+  const _QuotationView({required this.order});
 
   @override
   State<_QuotationView> createState() => _QuotationViewState();
 }
 
 class _QuotationViewState extends State<_QuotationView> {
-  late int _addressId =
-      widget.addresses.primaryAddress?.id ??
-      widget.addresses.addresses.first.id;
+  int? _addressId;
+
+  Future<void> _selectAddress() async {
+    final selected = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddressView(
+          selectForCheckout: true,
+          selectedId:
+              _addressId ??
+              context.read<AddressController>().primaryAddress?.id,
+        ),
+      ),
+    );
+    if (mounted) setState(() => _addressId = selected ?? _addressId);
+  }
+
   final _notes = TextEditingController();
 
   @override
@@ -453,82 +463,185 @@ class _QuotationViewState extends State<_QuotationView> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: HomeStyle.surface,
-    appBar: const AddressAppBar(title: 'Detail Pengajuan Custom'),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(widget.order.referenceNumber),
-        Text(widget.order.statusLabel),
-        const Divider(),
-        Text(
-          'Penawaran dari Admin Mitra',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        if (widget.order.estimatedPrice case final price?)
-          Text('Estimasi harga: ${formatRupiah(price)}'),
-        if (widget.order.estimatedTime case final time?)
-          Text('Estimasi pengerjaan: $time'),
-        if (widget.order.adminNotes case final notes?)
-          Text('Catatan admin: $notes'),
-        const Divider(),
-        Text(
-          'Spesifikasi Anda',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        Text(widget.order.description),
-        if (widget.order.attachmentPaths.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (index, path) in widget.order.attachmentPaths.indexed)
-                SizedBox.square(
-                  dimension: 78,
-                  child: CatalogImage(
-                    url: productImageUrl(path),
-                    label: 'Lampiran ${index + 1}',
+  Widget build(BuildContext context) {
+    final addresses = context.watch<AddressController>();
+    final address =
+        addresses.addresses
+            .where((item) => item.id == _addressId)
+            .firstOrNull ??
+        addresses.primaryAddress ??
+        addresses.addresses.firstOrNull;
+    return Scaffold(
+      backgroundColor: HomeStyle.surface,
+      appBar: const AddressAppBar(title: 'Detail Pengajuan Custom'),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(widget.order.referenceNumber),
+          Text(widget.order.statusLabel),
+          const Divider(),
+          Text(
+            'Penawaran dari Admin Mitra',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (widget.order.estimatedPrice case final price?)
+            Text('Estimasi harga: ${formatRupiah(price)}'),
+          if (widget.order.estimatedTime case final time?)
+            Text('Estimasi pengerjaan: $time'),
+          if (widget.order.adminNotes case final notes?)
+            Text('Catatan admin: $notes'),
+          const Divider(),
+          Text(
+            'Spesifikasi Anda',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(widget.order.description),
+          if (widget.order.attachmentPaths.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (index, path)
+                    in widget.order.attachmentPaths.indexed)
+                  SizedBox.square(
+                    dimension: 78,
+                    child: _AttachmentThumbnail(
+                      path: path,
+                      label: 'Lampiran ${index + 1}',
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 12),
+          CheckoutPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pilih Alamat Pengiriman untuk Persetujuan',
+                  style: HomeStyle.text(15, weight: FontWeight.w700),
+                ),
+                if (address != null) ...[
+                  const SizedBox(height: 8),
+                  Text('${address.recipientName} • ${address.phone}'),
+                  Text(
+                    [
+                          address.detail,
+                          address.village,
+                          address.district,
+                          address.city,
+                          address.province,
+                          address.postalCode,
+                        ]
+                        .whereType<String>()
+                        .where((part) => part.isNotEmpty)
+                        .join(', '),
+                  ),
+                ],
+                TextButton(
+                  onPressed: _selectAddress,
+                  child: Text(
+                    address == null ? 'Tambah Alamat' : 'Ganti Alamat',
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          initialValue: _addressId,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Alamat pengiriman'),
-          items: [
-            for (final address in widget.addresses.addresses)
-              DropdownMenuItem(
-                value: address.id,
-                child: Text(
-                  '${address.label} • ${address.recipientName} • ${address.detail}',
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) _addressId = value;
-          },
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _notes,
-          decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
-        ),
-        const Text(
-          'Harga akhir mencakup ongkir yang dihitung setelah penawaran disetujui.',
-        ),
-      ],
-    ),
-    bottomNavigationBar: AddressFooter(
-      child: FilledButton(
-        style: AddressFooter.buttonStyle,
-        onPressed: () =>
-            Navigator.pop(context, (addressId: _addressId, notes: _notes.text)),
-        child: const Text('Setujui & Lanjut Bayar'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notes,
+            decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+          ),
+          const Text(
+            'Harga akhir mencakup ongkir yang dihitung setelah penawaran disetujui.',
+          ),
+        ],
       ),
-    ),
+      bottomNavigationBar: AddressFooter(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.pop(context, (addressId: null, notes: '')),
+              child: const Text('Batalkan Pengajuan'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: AddressFooter.buttonStyle,
+              onPressed: address == null
+                  ? null
+                  : () => Navigator.pop(context, (
+                      addressId: address.id,
+                      notes: _notes.text,
+                    )),
+              child: const Text('Setujui & Lanjut Bayar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AttachmentThumbnail extends StatefulWidget {
+  const _AttachmentThumbnail({required this.path, required this.label});
+
+  final String path;
+  final String label;
+
+  @override
+  State<_AttachmentThumbnail> createState() => _AttachmentThumbnailState();
+}
+
+class _AttachmentThumbnailState extends State<_AttachmentThumbnail> {
+  late Future<Uint8List> _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AttachmentThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) _load();
+  }
+
+  void _load() {
+    _bytes = context.read<CustomOrderController>().service.attachment(
+      widget.path,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+    future: _bytes,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.done &&
+          snapshot.hasData) {
+        return Image.memory(
+          snapshot.data!,
+          fit: BoxFit.cover,
+          semanticLabel: widget.label,
+          errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+        );
+      }
+      if (snapshot.hasError) {
+        return IconButton(
+          tooltip: 'Muat ulang ${widget.label}',
+          onPressed: () => setState(_load),
+          icon: const Icon(Icons.refresh),
+        );
+      }
+      return const Center(
+        child: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    },
   );
 }

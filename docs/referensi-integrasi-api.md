@@ -25,7 +25,7 @@ Halaman ini memetakan pemakaian API di aplikasi. Contoh payload lengkap dan atur
 | OrderService | `POST /payments/{orderId}/snap-token` | Minta token Snap untuk pesanan yang masih menunggu pembayaran. |
 | [RefundService](../lib/services/refund_service.dart) | `POST /orders/{orderId}/refund`, `GET /refunds`, `GET /refunds/{id}`, `GET /refunds/{id}/evidence`, `POST /refunds/{id}/cancel` | Pengajuan multipart dengan `reason` dan `evidence`, riwayat, detail, bukti privat, dan pembatalan. |
 | [CustomOrderService](../lib/services/custom_order_service.dart) | `GET\|POST /custom-orders`, `GET /custom-orders/{id}`, `POST /custom-orders/{id}/attachments`, `POST /custom-orders/{id}/approve`, `POST /custom-orders/{id}/cancel` | Pengajuan dengan `description`, unggahan berulang pada `attachments[]`, penawaran, dan pembatalan. |
-| [Pembentuk URL gambar](../lib/core/network/image_url.dart) | `GET /storage-image/{path}` | Gambar katalog dan lampiran custom order dari path relatif. |
+| [Pembentuk URL gambar](../lib/core/network/image_url.dart) | `GET /storage-image/{path}` | Gambar katalog publik dari path relatif. Lampiran custom memakai rute gambar yang sama melalui Dio dengan Bearer token. |
 
 ## Bentuk respons yang penting
 
@@ -75,5 +75,7 @@ Contoh berikut memakai ID dan nominal ilustrasi. Tambahkan prefiks dari `API_BAS
 | [OrderModel](../lib/models/order_model.dart) | `id` dipakai di endpoint. `order_number` ditampilkan. `pricing.final_amount` menyimpan total dan `shipping.resi_number` menyimpan nomor resi. |
 | [RefundModel](../lib/models/refund_model.dart) | Ringkasan refund dari detail pesanan dapat memuat hanya ID, status, dan nominal. Layar detail meminta data refund lengkap dan memuat bukti terpisah. |
 | [CustomOrderModel](../lib/models/custom_order_model.dart) | `reference_number` mengidentifikasi permintaan di UI, `attachments[].file_path` menentukan thumbnail, dan `order.id` adalah ID pesanan terkait bila tersedia. |
+
+Checkout mengirim `Idempotency-Key` agar tombol **Pulihkan Pesanan** dapat mengulang percobaan yang sama setelah gangguan koneksi. Deploy dukungan backend sebelum mengaktifkan pemulihan di aplikasi.
 
 Token Snap pada endpoint token dibaca dari `data.snap_token` dengan fallback ke `snap_token` tingkat atas. Dibandingkan respons checkout, endpoint detail pesanan mengembalikan objek langsung di `data`.

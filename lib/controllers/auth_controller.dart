@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'session_notifier.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user_model.dart';
@@ -7,7 +8,7 @@ import '../core/network/token_store.dart';
 
 enum LoginOutcome { authenticated, needsVerification, failed }
 
-class AuthController extends ChangeNotifier {
+class AuthController extends SessionNotifier {
   final AuthService _authService = AuthService();
 
   UserModel? _user;
@@ -191,7 +192,8 @@ class AuthController extends ChangeNotifier {
     if (result.isSuccess) {
       _user = result.data;
       await _storePendingVerificationEmail(
-        result.data?.isEmailVerified == false ? result.data!.email : null,
+        result.data?.pendingEmail ??
+            (result.data?.isEmailVerified == false ? result.data!.email : null),
       );
       _clearError();
       return true;
@@ -222,7 +224,8 @@ class AuthController extends ChangeNotifier {
     if (result.isSuccess) {
       _user = result.data;
       await _storePendingVerificationEmail(
-        result.data?.isEmailVerified == false ? result.data!.email : null,
+        result.data?.pendingEmail ??
+            (result.data?.isEmailVerified == false ? result.data!.email : null),
       );
       _clearError();
       return true;
@@ -256,8 +259,11 @@ class AuthController extends ChangeNotifier {
     if (result.isSuccess && result.data != null) {
       _user = result.data;
 
-      if (!result.data!.isEmailVerified) {
-        await _storePendingVerificationEmail(result.data!.email);
+      final verificationEmail = !result.data!.isEmailVerified
+          ? result.data!.email
+          : null;
+      if (verificationEmail != null) {
+        await _storePendingVerificationEmail(verificationEmail);
         return '/verify-email';
       }
 

@@ -39,7 +39,7 @@ Gunakan [koleksi Postman backend](https://github.com/sanxnn/rubung-v3/tree/main/
 
 ## Build rilis
 
-1. Gunakan HTTPS production pada `API_BASE_URL`. Cocokkan `MIDTRANS_ENV` dengan backend yang menerbitkan token. Nilai bawaan Flutter adalah `sandbox`.
+1. Gunakan HTTPS production pada `API_BASE_URL`. Cocokkan `MIDTRANS_ENV` dengan backend yang menerbitkan token. Build debug memakai `sandbox` secara bawaan. Build release mewajibkan `MIDTRANS_ENV` eksplisit dan menolak membuka Snap jika konfigurasi belum sah.
 2. Tetapkan identitas aplikasi, ikon, versi, dan signing tim. Konfigurasi Android saat ini masih memakai ID contoh dan debug signing untuk build release. Siapkan juga provisioning dan signing iOS melalui Xcode.
 3. Jalankan tes serta pemeriksaan perangkat, lalu buat artefak sesuai target. Pastikan konfigurasi jaringan debug hanya berlaku di build pengembangan.
 

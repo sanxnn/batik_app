@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 
 void main() {
   testWidgets(
-    'checkout uses backend total and checks payment when Snap is missing',
+    'checkout recovers with the same key and checks payment when Snap is missing',
     (tester) async {
       dotenv.testLoad(fileInput: 'API_BASE_URL=https://example.test/api');
       await tester.binding.setSurfaceSize(const Size(390, 884));
@@ -20,6 +20,7 @@ void main() {
       var paid = false;
       var paymentRequests = 0;
       Object? checkoutPayload;
+      final checkoutKeys = <Object?>[];
       Map<String, Object> order() => {
         'id': 25,
         'order_number': 'BRK-25',
@@ -75,7 +76,18 @@ void main() {
               };
             case '/orders':
               expect(request.method, 'POST');
+              checkoutKeys.add(request.headers['Idempotency-Key']);
               checkoutPayload = request.data;
+              if (checkoutKeys.length == 1) {
+                created = true;
+                handler.reject(
+                  DioException(
+                    requestOptions: request,
+                    type: DioExceptionType.receiveTimeout,
+                  ),
+                );
+                return;
+              }
               created = true;
               data = {
                 'order': order(),
@@ -120,6 +132,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Buat Pesanan'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Pulihkan Pesanan'));
+      await tester.pumpAndSettle();
+      expect(checkoutKeys, [isA<String>(), checkoutKeys.first]);
       expect(checkoutPayload, {'address_id': 3, 'voucher_code': 'HEMAT10'});
       expect(find.text('Pembayaran Pesanan'), findsOneWidget);
       expect(find.text('Rp 445.000'), findsOneWidget);

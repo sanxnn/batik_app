@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
+import '../../core/network/token_store.dart';
 import '../../widgets/common/form_error.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/auth/auth_layout.dart';
@@ -82,6 +83,7 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
       );
       // Hapus semua halaman dan arahkan ke login
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      TokenStore.instance.endSession();
     } else {
       setState(
         () => _submitError =

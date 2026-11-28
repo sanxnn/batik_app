@@ -8,14 +8,16 @@ import '../../widgets/auth/auth_text_field.dart';
 import '../../widgets/auth/auth_button.dart';
 
 class ForgotPasswordView extends StatefulWidget {
-  const ForgotPasswordView({super.key});
+  const ForgotPasswordView({super.key, this.initialEmail = ''});
+
+  final String initialEmail;
 
   @override
   State<ForgotPasswordView> createState() => _ForgotPasswordViewState();
 }
 
 class _ForgotPasswordViewState extends State<ForgotPasswordView> {
-  final _emailCtrl = TextEditingController();
+  late final _emailCtrl = TextEditingController(text: widget.initialEmail);
   final _formKey = GlobalKey<FormState>();
   String? _submitError;
 

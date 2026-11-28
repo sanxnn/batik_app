@@ -5,10 +5,14 @@ class PaymentLauncher {
   // Build with --dart-define=MIDTRANS_ENV=production for live Midtrans tokens.
   static const environment = String.fromEnvironment(
     'MIDTRANS_ENV',
-    defaultValue: 'sandbox',
+    defaultValue: kReleaseMode ? '' : 'sandbox',
   );
 
+  static bool get isConfigured =>
+      environment == 'production' || environment == 'sandbox';
+
   static Uri snapUri(String token) {
+    if (!isConfigured) throw StateError('MIDTRANS_ENV belum dikonfigurasi.');
     final host = environment == 'production'
         ? 'app.midtrans.com'
         : 'app.sandbox.midtrans.com';

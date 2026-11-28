@@ -1,11 +1,12 @@
-import 'package:flutter/foundation.dart';
+import 'session_notifier.dart';
+
 import 'package:file_selector/file_selector.dart';
 
 import '../core/utils/api_error.dart';
 import '../models/custom_order_model.dart';
 import '../services/custom_order_service.dart';
 
-class CustomOrderController extends ChangeNotifier {
+class CustomOrderController extends SessionNotifier {
   final CustomOrderService service;
 
   CustomOrderController({CustomOrderService? service})

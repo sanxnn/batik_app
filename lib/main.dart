@@ -12,6 +12,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/auth_controller.dart';
+import 'core/network/token_store.dart';
 import 'views/splash_view.dart';
 import 'views/auth/login_view.dart';
 import 'views/auth/register_view.dart';
@@ -28,23 +29,29 @@ Future<void> main() async {
   await ApiClient.instance.init();
 
   runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AuthController()),
-        ChangeNotifierProvider(create: (_) => ProductController()),
-        ChangeNotifierProvider(create: (_) => CartController()),
-        ChangeNotifierProvider(create: (_) => AddressController()),
-        ChangeNotifierProvider(create: (_) => OrderController()),
-        ChangeNotifierProvider(create: (_) => BundleController()),
-        ChangeNotifierProvider(create: (_) => CustomOrderController()),
-      ],
-      child: const MyApp(),
+    ValueListenableBuilder<int>(
+      valueListenable: TokenStore.instance.sessionRevision,
+      builder: (context, revision, _) => MultiProvider(
+        key: ValueKey(revision),
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthController()),
+          ChangeNotifierProvider(create: (_) => ProductController()),
+          ChangeNotifierProvider(create: (_) => CartController()),
+          ChangeNotifierProvider(create: (_) => AddressController()),
+          ChangeNotifierProvider(create: (_) => OrderController()),
+          ChangeNotifierProvider(create: (_) => BundleController()),
+          ChangeNotifierProvider(create: (_) => CustomOrderController()),
+        ],
+        child: MyApp(initialRoute: revision == 0 ? '/' : '/login'),
+      ),
     ),
   );
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.initialRoute = '/'});
+
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +59,15 @@ class MyApp extends StatelessWidget {
       title: 'Batik Rubung Kuning',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      initialRoute: '/',
+      initialRoute: initialRoute,
 
+      onGenerateInitialRoutes: (route) => [
+        MaterialPageRoute(
+          settings: RouteSettings(name: route),
+          builder: (_) =>
+              route == '/login' ? const LoginView() : const SplashView(),
+        ),
+      ],
       routes: {
         '/': (_) => const SplashView(),
         '/login': (_) => const LoginView(),

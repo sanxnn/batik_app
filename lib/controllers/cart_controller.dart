@@ -1,10 +1,11 @@
+import 'session_notifier.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 
 import '../models/cart_model.dart';
 import '../services/cart_service.dart';
 
-class CartController extends ChangeNotifier {
+class CartController extends SessionNotifier {
   final CartService _service = CartService();
 
   CartModel? _cart;

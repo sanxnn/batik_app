@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
+import '../../core/network/token_store.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/auth/auth_layout.dart';
 import '../../widgets/auth/auth_otp_form.dart';
@@ -42,6 +43,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       );
       // Hapus semua halaman sebelumnya dan arahkan ke login
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      TokenStore.instance.endSession();
     } else {
       setState(
         () => _submitError = controller.errorMessage ?? 'Verifikasi OTP gagal.',
