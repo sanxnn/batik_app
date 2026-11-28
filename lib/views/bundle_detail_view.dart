@@ -13,6 +13,7 @@ import '../widgets/catalog/catalog_add_button.dart';
 import '../widgets/catalog/catalog_image.dart';
 import '../widgets/catalog/catalog_header_buttons.dart';
 import '../widgets/home/home_style.dart';
+import '../widgets/stitch/stitch_style.dart';
 
 class BundleDetailView extends StatefulWidget {
   final int bundleId;
@@ -40,28 +41,9 @@ class _BundleDetailViewState extends State<BundleDetailView> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
-    appBar: AppBar(
-      backgroundColor: Colors.white,
-      toolbarHeight: 64,
-      automaticallyImplyLeading: false,
-      titleSpacing: 16,
-      shape: const Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
-      title: Row(
-        spacing: 8,
-        children: [
-          const CatalogBackButton(),
-          Expanded(
-            child: Text(
-              'Detail Paket Bundling',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: HomeStyle.text(18, weight: FontWeight.w700),
-            ),
-          ),
-          const CatalogCartButton(),
-        ],
-      ),
+    appBar: const StitchBar(
+      title: 'Detail Paket Bundling',
+      action: CatalogCartButton(),
     ),
     body: FutureBuilder(
       future: _detail,

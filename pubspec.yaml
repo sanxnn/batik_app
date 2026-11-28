@@ -73,9 +73,13 @@ flutter:
     - assets/images/login/
     - assets/images/home/
     - assets/fonts/OFL-PlusJakartaSans.txt
+    - assets/fonts/APACHE-Material-Symbols.txt
     - assets/fonts/OFL-InstrumentSans.txt
     - .env
   fonts:
+    - family: Stitch Symbols
+      fonts:
+        - asset: assets/fonts/StitchSymbols.ttf
     - family: Instrument Sans
       fonts:
         - asset: assets/fonts/InstrumentSans-400.ttf

@@ -60,6 +60,25 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       initialRoute: initialRoute,
+      builder: (context, child) => ColoredBox(
+        color: Colors.white,
+        child: LayoutBuilder(
+          builder: (context, viewport) {
+            final width = viewport.maxWidth.clamp(0.0, 448.0);
+            return Center(
+              child: SizedBox(
+                width: width,
+                height: viewport.maxHeight,
+                child: MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(size: Size(width, viewport.maxHeight)),
+                  child: child!,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
 
       onGenerateInitialRoutes: (route) => [
         MaterialPageRoute(

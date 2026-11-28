@@ -129,7 +129,7 @@ class AuthLayout extends StatelessWidget {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 508),
+              constraints: const BoxConstraints(maxWidth: 448),
               child: LayoutBuilder(
                 builder: (context, viewport) => SingleChildScrollView(
                   keyboardDismissBehavior:

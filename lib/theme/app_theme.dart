@@ -4,21 +4,21 @@ class AppTheme {
   AppTheme._();
 
   // Brand colors
-  static const Color primary = Color(0xFFF4C430);
-  static const Color primaryDark = Color(0xFFEDB918);
-  static const Color accentInk = Color(0xFF725400);
-  static const Color primaryLight = Color(0xFFFFF7DB);
+  static const Color primary = Color(0xFFEB6D36);
+  static const Color primaryDark = Color(0xFFD45B26);
+  static const Color accentInk = Color(0xFFBC4312);
+  static const Color primaryLight = Color(0xFFFBECE8);
 
   // Surface colors
-  static const Color background = Color(0xFFFAFAF8);
+  static const Color background = Color(0xFFFFFFFF);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFFE7E5E4);
+  static const Color border = Color(0xFFE5E7EB);
   static const Color controlBorder = Color(0xFF918576);
 
   // Text colors
-  static const Color textPrimary = Color(0xFF252525);
-  static const Color textSecondary = Color(0xFF57534E);
-  static const Color textHint = Color(0xFF6E675E);
+  static const Color textPrimary = Color(0xFF141416);
+  static const Color textSecondary = Color(0xFF5A5F6B);
+  static const Color textHint = Color(0xFF5A5F6B);
 
   // Status colors
   static const Color error = Color(0xFF991B1B);
@@ -33,11 +33,11 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      fontFamily: 'Instrument Sans',
+      fontFamily: 'Plus Jakarta Sans',
       scaffoldBackgroundColor: background,
       colorScheme: const ColorScheme.light(
         primary: primary,
-        onPrimary: textPrimary,
+        onPrimary: Color(0xFF2C2C2C),
         secondary: accentInk,
         onSecondary: Colors.white,
         secondaryContainer: primaryLight,
@@ -122,7 +122,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: textPrimary,
-          disabledBackgroundColor: const Color(0xFFFFE9A3),
+          disabledBackgroundColor: const Color(0xFFFBECE8),
           elevation: 0,
           minimumSize: const Size(double.infinity, 54),
           shape: RoundedRectangleBorder(

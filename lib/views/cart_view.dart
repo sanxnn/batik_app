@@ -8,6 +8,8 @@ import '../widgets/cart/cart_summary.dart';
 import '../widgets/common/content_state.dart';
 import '../widgets/catalog/catalog_header_buttons.dart';
 import '../widgets/home/home_style.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 import 'checkout_view.dart';
 
 class CartView extends StatefulWidget {
@@ -115,7 +117,7 @@ class _CartViewState extends State<CartView> {
               padding: const EdgeInsets.only(right: 8),
               child: TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: StitchStyle.error,
                   textStyle: HomeStyle.text(13, weight: FontWeight.w600),
                 ),
                 onPressed: busy ? null : _remove,
@@ -130,11 +132,11 @@ class _CartViewState extends State<CartView> {
         },
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: StitchStyle.pagePadding,
           itemCount: cart.isEmpty
               ? 1
               : cart.items.length + (hasStockConflict || busy ? 1 : 0),
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 16),
           itemBuilder: (context, index) {
             if (cart.isEmpty) {
               if (busy) return const ContentLoading(label: 'Memuat keranjang');
@@ -178,13 +180,13 @@ class _CartViewState extends State<CartView> {
                             spacing: 8,
                             children: [
                               const Icon(
-                                Icons.warning_amber_rounded,
+                                StitchSymbols.warning,
                                 size: 20,
-                                color: Color(0xFF92400E),
+                                color: StitchStyle.warning,
                               ),
                               Expanded(
                                 child: Text(
-                                  'Jumlah barang melebihi stok yang tersedia. Sesuaikan jumlah atau hapus barang yang habis.',
+                                  'Beberapa stok komponen diperbarui oleh server. Periksa kembali jumlah pesanan Anda.',
                                   style: HomeStyle.text(13),
                                 ),
                               ),

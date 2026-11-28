@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/address_controller.dart';
 import '../core/network/token_store.dart';
 import 'address_view.dart';
 import 'auth/forgot_password_view.dart';
@@ -9,6 +10,9 @@ import 'custom_order_view.dart';
 import 'edit_profile_view.dart';
 import 'refund_history_view.dart';
 import '../widgets/home/home_style.dart';
+import '../widgets/stitch/stitch_identity.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key, required this.onOrders});
@@ -44,112 +48,108 @@ class ProfileView extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
     final user = auth.user;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final name = user?.name ?? 'Akun pelanggan';
+    final addresses = context.watch<AddressController?>();
+    final addressCount =
+        addresses != null &&
+            !addresses.isLoading &&
+            addresses.errorMessage == null
+        ? addresses.addresses.length
+        : null;
+    final edit = user == null
+        ? null
+        : () => _open(context, const EditProfileView());
     return Scaffold(
-      backgroundColor: HomeStyle.surface,
-      appBar: AppBar(
-        title: const Text('Profil Saya'),
-        backgroundColor: Colors.white,
-        automaticallyImplyLeading: false,
-      ),
+      backgroundColor: Colors.white,
+      appBar: const StitchBar(title: 'Profil Saya', root: true),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: StitchStyle.pagePadding,
         children: [
-          Card.outlined(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: HomeStyle.peach,
-                    foregroundColor: HomeStyle.link,
-                    child: Text(user?.initials ?? 'AP'),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    name,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  if (user != null)
-                    Text(user.email, textAlign: TextAlign.center),
-                  if (user?.isEmailVerified == true) ...[
-                    const SizedBox(height: 8),
-                    const Chip(
-                      avatar: Icon(Icons.check_circle_outline, size: 18),
-                      label: Text('Terverifikasi'),
-                    ),
-                  ],
-                ],
+          StitchIdentity(
+            user: user,
+            showEmail: true,
+            action: IconButton.filled(
+              tooltip: 'Ubah profil',
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                backgroundColor: Colors.white,
+                foregroundColor: HomeStyle.ink,
               ),
+              onPressed: edit,
+              icon: const Icon(StitchSymbols.edit, size: 20),
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
             children: [
-              ActionChip(
-                avatar: const Icon(Icons.shopping_bag_outlined),
-                label: const Text('Pesanan'),
-                onPressed: onOrders,
+              _shortcut(StitchSymbols.shoppingBag, 'Pesanan', onOrders),
+              _shortcut(
+                StitchSymbols.autoAwesome,
+                'Custom Order',
+                () => _open(context, const CustomOrderView()),
               ),
-              ActionChip(
-                avatar: const Icon(Icons.auto_awesome_outlined),
-                label: const Text('Custom Order'),
-                onPressed: () => _open(context, const CustomOrderView()),
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.replay),
-                label: const Text('Refund'),
-                onPressed: () => _open(context, const RefundHistoryView()),
+              _shortcut(
+                StitchSymbols.replay,
+                'Refund',
+                () => _open(context, const RefundHistoryView()),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          Card.outlined(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
+          Material(
+            color: HomeStyle.surface,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                _link(
-                  context,
-                  Icons.manage_accounts_outlined,
+                _menu(
+                  StitchSymbols.manageAccounts,
                   'Ubah Profil & Email',
-                  const EditProfileView(),
+                  edit,
                   subtitle: 'Mengganti email memerlukan verifikasi OTP ulang',
-                  enabled: user != null,
                 ),
-                const Divider(height: 1),
-                _link(
-                  context,
-                  Icons.location_on_outlined,
+                const Divider(height: 1, color: StitchStyle.border),
+                _menu(
+                  StitchSymbols.locationOn,
                   'Daftar Alamat Pengiriman',
-                  const AddressView(),
+                  () => _open(context, const AddressView()),
+                  trailing: addressCount != null
+                      ? StitchPill('$addressCount Alamat', color: Colors.white)
+                      : null,
                 ),
-                const Divider(height: 1),
-                _link(
-                  context,
-                  Icons.lock_outline,
+                const Divider(height: 1, color: StitchStyle.border),
+                _menu(
+                  StitchSymbols.lock,
                   'Ubah Kata Sandi',
-                  ForgotPasswordView(initialEmail: user?.email ?? ''),
-                  enabled: user != null,
+                  user == null
+                      ? null
+                      : () => _open(
+                          context,
+                          ForgotPasswordView(initialEmail: user.email),
+                        ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
+          FilledButton.icon(
             onPressed: auth.isLoading ? null : () => _logout(context),
-            icon: const Icon(Icons.logout_rounded),
+            icon: const Icon(
+              StitchSymbols.logout,
+              size: 20,
+              color: StitchStyle.error,
+            ),
             label: const Text('Keluar dari Akun'),
-            style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: StitchStyle.errorTint,
+              foregroundColor: HomeStyle.ink,
+              textStyle: StitchStyle.button,
+              minimumSize: const Size(0, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
           ),
         ],
       ),
@@ -160,18 +160,72 @@ class ProfileView extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
   }
 
-  Widget _link(
-    BuildContext context,
+  Widget _shortcut(IconData icon, String label, VoidCallback action) =>
+      Expanded(
+        child: Material(
+          color: HomeStyle.surface,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: action,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 84),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 4,
+                  children: [
+                    Icon(icon, size: 24, color: HomeStyle.ink),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: StitchStyle.caption,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _menu(
     IconData icon,
     String title,
-    Widget page, {
-    bool enabled = true,
+    VoidCallback? action, {
     String? subtitle,
-  }) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    trailing: const Icon(Icons.chevron_right_rounded),
-    subtitle: subtitle == null ? null : Text(subtitle),
-    onTap: enabled ? () => _open(context, page) : null,
+    Widget? trailing,
+  }) => InkWell(
+    onTap: action,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          spacing: 8,
+          children: [
+            Icon(icon, size: 22, color: HomeStyle.ink),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(title, style: StitchStyle.label),
+                  if (subtitle != null)
+                    Text(subtitle, style: StitchStyle.muted),
+                ],
+              ),
+            ),
+            ?trailing,
+            const Icon(
+              StitchSymbols.chevronRight,
+              size: 20,
+              color: HomeStyle.muted,
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
