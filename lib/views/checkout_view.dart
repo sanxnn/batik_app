@@ -447,13 +447,21 @@ class _CheckoutViewState extends State<CheckoutView> {
                       _preview = null;
                       _voucherError = null;
                     }),
-                    decoration: const InputDecoration(
-                      hintText: 'Masukkan kode voucher',
-                      counterText: '',
-                    ),
+                    style: StitchStyle.body,
+                    decoration: StitchStyle.input('Masukkan kode voucher'),
                   ),
                 ),
-                OutlinedButton(
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: HomeStyle.charcoal,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: StitchStyle.label,
+                  ),
                   onPressed:
                       busy || cart.isEmpty || _voucher.text.trim().isEmpty
                       ? null
