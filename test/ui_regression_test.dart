@@ -6,6 +6,7 @@ import 'package:batik_app/controllers/product_controller.dart';
 import 'package:batik_app/core/network/api_client.dart';
 import 'package:batik_app/theme/app_theme.dart';
 import 'package:batik_app/views/home_view.dart';
+import 'package:batik_app/views/bundle_detail_view.dart';
 import 'package:batik_app/views/product_catalog_view.dart';
 import 'package:batik_app/views/product_detail.dart';
 import 'package:batik_app/views/main_view.dart';
@@ -176,6 +177,85 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Jelajahi Koleksi shows bundles and opens package detail', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final bundle = {
+      'id': 21,
+      'name': 'Paket Membatik Hebat',
+      'slug': 'paket-membatik-hebat',
+      'variants': [
+        {
+          'id': 35,
+          'name': 'Paket Membatik Hebat',
+          'price': 179991,
+          'stock': 35,
+          'components': [
+            {
+              'variant_id': 19,
+              'name': 'Satuan',
+              'quantity': 1,
+              'stock': 44,
+              'product': {'id': 10, 'name': 'Canting'},
+            },
+          ],
+        },
+      ],
+    };
+    final stub = InterceptorsWrapper(
+      onRequest: (request, handler) {
+        final data = switch (request.path) {
+          '/categories' || '/products' => {'data': <Object>[]},
+          '/bundles' => {
+            'data': [bundle],
+            'meta': {'current_page': 1, 'last_page': 1},
+          },
+          '/bundles/21' => {'data': bundle},
+          '/cart' => {
+            'data': {'id': 1, 'items': <Object>[]},
+          },
+          _ => throw StateError('Unexpected request ${request.path}'),
+        };
+        handler.resolve(Response(requestOptions: request, data: data));
+      },
+    );
+    final dio = ApiClient.instance.dio;
+    dio.interceptors.add(stub);
+    addTearDown(() => dio.interceptors.remove(stub));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthController()),
+          ChangeNotifierProvider(create: (_) => ProductController()),
+          ChangeNotifierProvider(create: (_) => BundleController()),
+          ChangeNotifierProvider(create: (_) => CartController()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: HomeView(onCart: () {}, onOrders: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jelajahi Koleksi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductCatalogView), findsOneWidget);
+    final filter = find.widgetWithText(FilledButton, 'Paket Bundling');
+    await tester.ensureVisible(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('bundle-21'));
+    expect(card, findsOneWidget);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byType(BundleDetailView), findsOneWidget);
+    expect(find.text('Canting'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'catalog filters loaded stock and detail adds the selected variant',

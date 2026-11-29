@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../controllers/bundle_controller.dart';
 import '../controllers/product_controller.dart';
+import '../models/bundle_model.dart';
 import '../models/order_model.dart';
+import '../models/product_model.dart';
 import '../widgets/catalog/catalog_header_buttons.dart';
 import '../widgets/common/content_state.dart';
 import '../widgets/home/home_catalog_cards.dart';
@@ -103,7 +105,7 @@ class _CatalogContentsState extends State<_CatalogContents> {
     final bundles = context.watch<BundleController>();
     final showProducts = _filter != _CatalogFilter.bundles;
     final showBundles = _filter != _CatalogFilter.preOrder;
-    final visibleProducts = showProducts
+    final List<ProductModel> visibleProducts = showProducts
         ? products.products
               .where(
                 (product) => switch (_filter) {
@@ -118,7 +120,7 @@ class _CatalogContentsState extends State<_CatalogContents> {
               )
               .toList()
         : const [];
-    final visibleBundles = !showBundles
+    final List<BundleModel> visibleBundles = !showBundles
         ? const []
         : _filter == _CatalogFilter.available
         ? bundles.bundles
