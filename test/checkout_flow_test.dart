@@ -3,6 +3,7 @@ import 'package:batik_app/controllers/cart_controller.dart';
 import 'package:batik_app/controllers/order_controller.dart';
 import 'package:batik_app/core/network/api_client.dart';
 import 'package:batik_app/views/checkout_view.dart';
+import 'package:batik_app/theme/app_theme.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -121,15 +122,24 @@ void main() {
             ChangeNotifierProvider(create: (_) => AddressController()),
             ChangeNotifierProvider(create: (_) => OrderController()),
           ],
-          child: const MaterialApp(home: CheckoutView()),
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const CheckoutView(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
       final voucher = find.byType(TextField).first;
       await tester.ensureVisible(voucher);
+      final checkVoucher = find.widgetWithText(FilledButton, 'Cek');
+      expect(tester.widget<FilledButton>(checkVoucher).onPressed, isNull);
       await tester.enterText(voucher, 'HEMAT10');
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
+      await tester.tap(checkVoucher);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Voucher HEMAT10 valid'), findsOneWidget);
+
       await tester.tap(find.text('Buat Pesanan'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pulihkan Pesanan'));
