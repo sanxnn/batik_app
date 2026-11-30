@@ -15,7 +15,7 @@ class ApiClient {
     );
     final configuredBaseUrl = baseUrl.isEmpty
         ? dotenv.env['API_BASE_URL'] ??
-              'https://batikrubungkuning.sanxnn.my.id/api'
+              'https://rubungkuning.wstif-polije.com/api'
         : baseUrl;
 
     _dio = Dio(

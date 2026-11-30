@@ -19,7 +19,7 @@ File `.env` dilacak Git dan dikemas sebagai Flutter asset. Simpan perubahan URL 
 
 ## Build production
 
-1. Pastikan `.env` berisi `API_BASE_URL=https://batikrubungkuning.sanxnn.my.id/api` atau endpoint HTTPS production yang berlaku.
+1. Pastikan `.env` berisi `API_BASE_URL=https://rubungkuning.wstif-polije.com/api` atau endpoint HTTPS production yang berlaku.
 2. Pastikan backend mengeluarkan token Midtrans **production**. Nilai `MIDTRANS_ENV` aplikasi harus sama dengan lingkungan backend.
 3. Jalankan `flutter test` dan `flutter analyze`.
 4. Bangun artefak sesuai target, misalnya:
