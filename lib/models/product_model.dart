@@ -45,6 +45,12 @@ class ProductModel {
     );
   }
 
+  bool isPreOrder(VariantModel variant) =>
+      variant.stock == 0 && category?.slug == 'batik';
+
+  bool canPurchase(VariantModel variant) =>
+      variant.stock > 0 || isPreOrder(variant);
+
   VariantModel get cheapestVariant {
     if (variants.isEmpty) {
       return VariantModel(
@@ -60,7 +66,7 @@ class ProductModel {
 
   String get formattedPrice {
     final price = cheapestVariant.price;
-    return 'Rp ${price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+    return 'Rp${price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
   }
 
   String get imageUrl {

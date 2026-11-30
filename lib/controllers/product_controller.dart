@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'session_notifier.dart';
 
 import '../models/category_model.dart';
 import '../models/product_model.dart';
 import '../services/product_service.dart';
 
-class ProductController extends ChangeNotifier {
+class ProductController extends SessionNotifier {
   final ProductService _service;
   ProductController({ProductService? service})
     : _service = service ?? ProductService();
@@ -17,6 +17,7 @@ class ProductController extends ChangeNotifier {
   int _page = 0;
   int _lastPage = 1;
   int _generation = 0;
+  bool _disposed = false;
 
   List<CategoryModel> get categories => _categories;
   List<ProductModel> get products => _products;
@@ -28,6 +29,7 @@ class ProductController extends ChangeNotifier {
 
   Future<void> fetchInitialData() async {
     final categories = await _service.getCategories();
+    if (_disposed) return;
     if (categories.isSuccess) {
       _categories = categories.data!;
       notifyListeners();
@@ -95,5 +97,12 @@ class ProductController extends ChangeNotifier {
     }
     _isLoading = false;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    super.dispose();
   }
 }

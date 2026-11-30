@@ -1,7 +1,10 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 class UserModel {
   final int id;
   final String name;
   final String email;
+  final String? pendingEmail;
   final String? phone;
   final String gender;
   final DateTime? birthDate;
@@ -12,6 +15,7 @@ class UserModel {
     required this.id,
     required this.name,
     required this.email,
+    this.pendingEmail,
     this.phone,
     required this.gender,
     this.birthDate,
@@ -24,6 +28,7 @@ class UserModel {
       id: json['id'],
       name: json['name'],
       email: json['email'],
+      pendingEmail: json['pending_email'] as String?,
       phone: json['phone'],
       gender: json['gender'] ?? 'Male',
       birthDate: json['birth_date'] != null
@@ -48,6 +53,14 @@ class UserModel {
       'email_verified_at': emailVerifiedAt?.toIso8601String(),
     };
   }
+
+  String get initials => name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .map((part) => part.characters.first.toUpperCase())
+      .join();
 
   bool get isEmailVerified => emailVerifiedAt != null;
 

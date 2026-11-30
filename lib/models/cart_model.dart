@@ -5,11 +5,21 @@ class CartModel {
   final int id;
   final List<CartItemModel> items;
 
-  CartModel({required this.id, required this.items});
+  final int? serverItems;
+  final double? serverAmount;
+
+  CartModel({
+    required this.id,
+    required this.items,
+    this.serverItems,
+    this.serverAmount,
+  });
 
   factory CartModel.fromJson(Map<String, dynamic> json) {
     return CartModel(
       id: _toInt(json['id']),
+      serverItems: int.tryParse(json['total_items'].toString()),
+      serverAmount: double.tryParse(json['total_amount'].toString()),
       items: (json['items'] as List? ?? [])
           .map(
             (item) => CartItemModel.fromJson(Map<String, dynamic>.from(item)),
@@ -19,11 +29,11 @@ class CartModel {
   }
 
   int get totalItems {
-    return items.fold(0, (sum, item) => sum + item.quantity);
+    return serverItems ?? items.fold(0, (sum, item) => sum + item.quantity);
   }
 
   double get totalPrice {
-    return items.fold(0, (sum, item) => sum + item.subtotal);
+    return serverAmount ?? items.fold(0, (sum, item) => sum + item.subtotal);
   }
 }
 
@@ -36,10 +46,13 @@ class CartItemModel {
   final int quantity;
   final CartVariantModel variant;
 
+  final double? serverSubtotal;
+
   CartItemModel({
     required this.id,
     required this.quantity,
     required this.variant,
+    this.serverSubtotal,
   });
 
   factory CartItemModel.fromJson(Map<String, dynamic> json) {
@@ -55,15 +68,20 @@ class CartItemModel {
     return CartItemModel(
       id: _toInt(json['id']),
       quantity: _toInt(json['quantity']),
+      serverSubtotal: double.tryParse(json['subtotal'].toString()),
       variant: CartVariantModel.fromJson(
         Map<String, dynamic>.from(variantJson),
       ),
     );
   }
 
-  double get subtotal => variant.price * quantity;
+  double get subtotal => serverSubtotal ?? variant.price * quantity;
 
-  bool get isPreOrder => variant.stock <= 0;
+  bool get exceedsStock =>
+      !canRequestMoreWithoutStock && quantity > variant.stock;
+
+  bool get canRequestMoreWithoutStock =>
+      variant.stock == 0 && !variant.isBundle;
 }
 
 // ==========================================
@@ -77,6 +95,7 @@ class CartVariantModel {
   final double price;
   final int stock;
   final CartProductModel product;
+  final bool isBundle;
 
   CartVariantModel({
     required this.id,
@@ -85,6 +104,7 @@ class CartVariantModel {
     required this.price,
     required this.stock,
     required this.product,
+    this.isBundle = false,
   });
 
   factory CartVariantModel.fromJson(Map<String, dynamic> json) {
@@ -102,6 +122,7 @@ class CartVariantModel {
       sku: json['sku']?.toString() ?? '',
       price: _toDouble(json['price']),
       stock: _toInt(json['stock']),
+      isBundle: json['is_bundle'] == true,
       product: CartProductModel.fromJson(
         Map<String, dynamic>.from(productJson),
       ),

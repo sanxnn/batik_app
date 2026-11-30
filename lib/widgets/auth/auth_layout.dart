@@ -1,226 +1,241 @@
 import 'package:flutter/material.dart';
-
-import '../../theme/app_theme.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class AuthLayout extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final Widget child;
-  final bool showBranding;
-
   const AuthLayout({
     super.key,
     required this.title,
     required this.subtitle,
     required this.child,
-    this.showBranding = true,
+    this.footer,
+    this.onBack,
+    this.badge,
+    this.email,
+    this.subtitleSuffix,
   });
 
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final Widget? footer;
+  final VoidCallback? onBack;
+  final String? badge;
+  final String? email;
+  final String? subtitleSuffix;
+
+  static const ink = Color(0xFF141416);
+  static const muted = Color(0xFF5A5F6B);
+  static const surface = Color(0xFFF6F5F8);
+  static const orange = Color(0xFFEB6D36);
+  static const link = Color(0xFFBC4312);
+  static const peach = Color(0xFFFBECE8);
+
+  static const label = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    height: 1.33,
+    color: ink,
+  );
+  static const input = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 14,
+    letterSpacing: 0,
+    color: ink,
+  );
+  static final helper = label.copyWith(
+    fontWeight: FontWeight.w400,
+    color: muted,
+    height: 1.4,
+  );
+
+  static Widget asset(String name) =>
+      SvgPicture.asset('assets/images/login/$name.svg');
+
+  static Widget visibility(bool hidden, VoidCallback toggle) => IconButton(
+    tooltip: hidden ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
+    onPressed: toggle,
+    icon: hidden
+        ? asset('eye')
+        : const Icon(Icons.visibility_off_outlined, size: 20, color: muted),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (showBranding) const _AuthBranding(),
-
-                    // Area Form dengan padding yang lebih lega dan proporsional
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 32, 28, 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            subtitle,
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 14.5,
-                              height: 1.6,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                          const SizedBox(height: 32),
-                          child,
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+    final theme = Theme.of(context);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide.none,
     );
-  }
-}
+    final subtitleStyle = input.copyWith(color: muted, height: 1.45);
+    final smallBadge = badge == 'forgot-password';
+    final address = email;
+    final suffix = subtitleSuffix;
 
-class _AuthBranding extends StatelessWidget {
-  const _AuthBranding();
-
-  @override
-  Widget build(BuildContext context) {
-    // Warna emas tua yang kaya untuk aksen teks (bisa disesuaikan dengan AppTheme.primaryDark)
-    const Color richGold = Color(0xFFB88700);
-
-    return Container(
-      height: 230, // Sedikit lebih tinggi agar elemen bisa "bernapas"
-      clipBehavior: Clip.hardEdge,
-      decoration: const BoxDecoration(
-        color: AppTheme.primaryLight,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(
-            40,
-          ), // Lengkungan lebih besar untuk kesan modern
-          bottomRight: Radius.circular(40),
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: surface,
+          isDense: true,
+          constraints: const BoxConstraints(minHeight: 48),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          hintStyle: input.copyWith(color: muted),
+          helperStyle: helper,
+          prefixIconConstraints: const BoxConstraints.tightFor(
+            width: 45,
+            height: 48,
+          ),
+          suffixIconConstraints: const BoxConstraints.tightFor(
+            width: 48,
+            height: 48,
+          ),
+          border: border,
+          focusedBorder: border.copyWith(
+            borderSide: const BorderSide(color: link),
+          ),
+          errorBorder: border.copyWith(
+            borderSide: BorderSide(color: theme.colorScheme.error),
+          ),
+          focusedErrorBorder: border.copyWith(
+            borderSide: BorderSide(color: theme.colorScheme.error),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: orange,
+            foregroundColor: const Color(0xFF2C2C2C),
+            minimumSize: const Size(0, 52),
+            visualDensity: VisualDensity.standard,
+            shape: const StadiumBorder(),
+            textStyle: label.copyWith(fontSize: 15),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: link,
+            minimumSize: const Size(0, 48),
+            visualDensity: VisualDensity.standard,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            textStyle: label,
+          ),
         ),
       ),
-      child: Stack(
-        children: [
-          // --- DEKORASI LATAR BELAKANG (Soft Organic Blobs) ---
-          // Blob 1: Kanan Atas (Sangat halus)
-          Positioned(
-            top: -60,
-            right: -40,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          // Blob 2: Kiri Bawah (Sedikit lebih tegas)
-          Positioned(
-            bottom: -50,
-            left: -30,
-            child: Container(
-              width: 160,
-              height: 160,
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withValues(alpha: 0.25),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          // Blob 3: Tengah (Aksen sangat tipis untuk kedalaman)
-          Positioned(
-            top: 40,
-            left: 60,
-            child: Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.4),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-
-          // --- KONTEN UTAMA ---
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Logo & Brand Name
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppTheme.background,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.primary.withValues(alpha: 0.3),
-                            blurRadius: 12,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.diamond_outlined, // Ikon yang lebih merepresentasikan "Premium/Craft"
-                        size: 26,
-                        color: AppTheme.primaryDark,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: LayoutBuilder(
+                builder: (context, viewport) => SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (viewport.maxHeight - 64).clamp(
+                        0.0,
+                        double.infinity,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'RUBUNG KUNING',
-                          style: TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                            letterSpacing: 0.8,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                if (onBack != null)
+                                  IconButton(
+                                    tooltip: 'Kembali',
+                                    onPressed: onBack,
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: surface,
+                                      fixedSize: const Size.square(48),
+                                    ),
+                                    icon: asset('back'),
+                                  )
+                                else
+                                  const SizedBox.square(dimension: 48),
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: peach,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: asset('brand'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 32),
+                            if (badge case final name?) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  width: smallBadge ? 56 : 64,
+                                  height: smallBadge ? 56 : 64,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: smallBadge ? surface : peach,
+                                    borderRadius: BorderRadius.circular(
+                                      smallBadge ? 16 : 32,
+                                    ),
+                                  ),
+                                  child: asset(name),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: input.copyWith(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                  letterSpacing: -0.48,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text.rich(
+                              TextSpan(
+                                text: subtitle,
+                                children: [
+                                  if (address != null)
+                                    TextSpan(text: address, style: label),
+                                  if (suffix != null) TextSpan(text: suffix),
+                                ],
+                              ),
+                              style: subtitleStyle,
+                            ),
+                            const SizedBox(height: 24),
+                            AutofillGroup(child: child),
+                          ],
                         ),
-                        SizedBox(height: 4),
-                        Text(
-                          'BATIK • CRAFT • CULTURE',
-                          style: TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1.5,
+                        if (footer case final bottom?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 32),
+                            child: Center(child: bottom),
                           ),
-                        ),
                       ],
                     ),
-                  ],
-                ),
-
-                const Spacer(), // Mendorong teks tagline ke bagian bawah header
-                // Tagline dengan Tipografi Elegan
-                const Text(
-                  'Cerita indah,',
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'dalam setiap motif.',
-                  style: TextStyle(
-                    color: richGold, // Aksen emas yang kaya
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    height: 1.1,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

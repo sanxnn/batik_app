@@ -71,6 +71,8 @@ class ProductService {
       );
     } on DioException catch (e) {
       return ApiResult.error(_extractErrorMessage(e));
+    } catch (_) {
+      return ApiResult.error('Daftar produk tidak dapat diproses.');
     }
   }
 }

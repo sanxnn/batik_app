@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../controllers/address_controller.dart';
 
 import 'home_view.dart';
 import 'profile_view.dart';
 import 'cart_view.dart';
 import 'order_view.dart';
+import 'refund_history_view.dart';
+import '../widgets/home/home_style.dart';
+import '../widgets/stitch/stitch_style.dart';
+import '../widgets/stitch/stitch_symbols.dart';
 
 class MainView extends StatefulWidget {
   const MainView({super.key});
@@ -15,70 +22,110 @@ class MainView extends StatefulWidget {
 class _MainViewState extends State<MainView> {
   int _currentIndex = 0;
 
-  final List<Widget> _pages = const [
-    HomeView(), // Tab 0: Beranda
-    CartView(),
-    OrderView(),
-    ProfileView(), // Tab 3: Profil
+  late final List<Widget> _pages = [
+    HomeView(onCart: () => _selectTab(1), onOrders: () => _selectTab(2)),
+    CartView(onBrowse: () => _selectTab(0)),
+    const OrderView(),
+    ProfileView(onOrders: () => _selectTab(2)),
   ];
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    setState(() => _currentIndex = index);
+    if (index == 3) context.read<AddressController?>()?.fetchAddresses();
+  }
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFF6D4C41);
-
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: Container(
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          for (final (index, page) in _pages.indexed)
+            ExcludeFocus(
+              excluding: index != _currentIndex,
+              child: TickerMode(enabled: index == _currentIndex, child: page),
+            ),
+        ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
-            ),
-          ],
+          border: Border(top: BorderSide(color: StitchStyle.border)),
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedItemColor: primaryColor,
-          unselectedItemColor: Colors.grey,
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
+        child: NavigationBar(
+          height:
+              57 +
+              (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 36),
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: Colors.transparent,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => HomeStyle.text(
+              12,
+              weight: FontWeight.w600,
+              color: states.contains(WidgetState.selected) && _currentIndex != 1
+                  ? HomeStyle.link
+                  : HomeStyle.muted,
+            ),
           ),
-          unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: 12,
-          ),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: 'Beranda',
+          selectedIndex: switch (_currentIndex) {
+            2 => 1,
+            3 => 3,
+            _ => 0,
+          },
+          onDestinationSelected: (index) {
+            switch (index) {
+              case 0:
+                _selectTab(0);
+              case 1:
+                _selectTab(2);
+              case 2:
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RefundHistoryView(),
+                  ),
+                );
+              case 3:
+                _selectTab(3);
+            }
+          },
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          animationDuration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          destinations: [
+            _destination(StitchSymbols.home, 'Beranda'),
+            _destination(StitchSymbols.receiptLong, 'Pesanan'),
+            _destination(
+              StitchSymbols.history,
+              'Riwayat',
+              tooltip: 'Riwayat refund',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.shopping_cart_outlined),
-              activeIcon: Icon(Icons.shopping_cart_rounded),
-              label: 'Keranjang',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined),
-              activeIcon: Icon(Icons.receipt_long_rounded),
-              label: 'Pesanan',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person_rounded),
-              label: 'Profil',
-            ),
+            _destination(StitchSymbols.person, 'Profil'),
           ],
         ),
       ),
+    );
+  }
+
+  NavigationDestination _destination(
+    IconData icon,
+    String label, {
+    String? tooltip,
+  }) {
+    return NavigationDestination(
+      icon: Icon(icon, size: 22, color: HomeStyle.muted),
+      selectedIcon: Icon(
+        icon,
+        size: 22,
+        fill: _currentIndex == 1 ? 0 : 1,
+        color: _currentIndex == 1 ? HomeStyle.muted : HomeStyle.link,
+      ),
+      label: label,
+      tooltip: tooltip,
     );
   }
 }

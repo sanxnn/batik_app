@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
+import '../../core/network/token_store.dart';
+import '../../widgets/common/form_error.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/auth/auth_layout.dart';
 import '../../widgets/auth/auth_text_field.dart';
@@ -18,7 +20,10 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  String? _submitError;
   bool _isSubmitting = false;
+  bool _hidePassword = true;
+  bool _hideConfirmation = true;
 
   String? _email;
   String? _resetToken;
@@ -35,7 +40,9 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
 
     if (_email == null || _resetToken == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.pushReplacementNamed(context, '/forgot-password');
+        if (mounted) {
+          Navigator.pushReplacementNamed(context, '/forgot-password');
+        }
       });
     }
   }
@@ -51,8 +58,11 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
     if (!_formKey.currentState!.validate() || _isSubmitting) return;
     if (_email == null || _resetToken == null) return;
 
-    setState(() => _isSubmitting = true);
     final controller = context.read<AuthController>();
+    if (controller.isLoading) return;
+    setState(() => _isSubmitting = true);
+    FocusScope.of(context).unfocus();
+    setState(() => _submitError = null);
 
     final success = await controller.resetPassword(
       email: _email!,
@@ -73,12 +83,11 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
       );
       // Hapus semua halaman dan arahkan ke login
       Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      TokenStore.instance.endSession();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(controller.errorMessage ?? 'Gagal mengubah password.'),
-          backgroundColor: AppTheme.error,
-        ),
+      setState(
+        () => _submitError =
+            controller.errorMessage ?? 'Gagal mengubah password.',
       );
     }
   }
@@ -88,25 +97,35 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
     return Consumer<AuthController>(
       builder: (context, controller, _) {
         return AuthLayout(
-          title: 'Buat Password Baru 🔑',
+          title: 'Buat Kata Sandi Baru',
           subtitle:
-              'Pastikan password baru Anda mudah diingat namun tetap aman.',
+              'Masukkan kata sandi baru untuk mengamankan kembali akun Anda.',
+          onBack: _isSubmitting || controller.isLoading
+              ? null
+              : () => Navigator.maybePop(context),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_submitError case final message?) FormError(message),
                 AuthTextField(
                   controller: _passwordCtrl,
-                  label: 'Password Baru',
-                  hint: 'Minimal 8 karakter',
-                  icon: Icons.lock_outline,
-                  obscureText:
-                      true, // Pastikan widget Anda mendukung properti ini
+                  label: 'Kata Sandi Baru',
+                  hint: 'Buat kata sandi baru',
+                  helperText: 'Minimal 8 karakter',
+                  labelStyle: AuthLayout.label,
+                  inputStyle: AuthLayout.input,
+                  autofillHints: const [AutofillHints.newPassword],
+                  obscureText: _hidePassword,
+                  suffixIcon: AuthLayout.visibility(
+                    _hidePassword,
+                    () => setState(() => _hidePassword = !_hidePassword),
+                  ),
                   enabled: !_isSubmitting && !controller.isLoading,
                   textInputAction: TextInputAction.next,
                   validator: (value) {
-                    if (value == null || value.trim().length < 8) {
+                    if (value == null || value.length < 8) {
                       return 'Password minimal 8 karakter';
                     }
                     return null;
@@ -115,10 +134,16 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
                 const SizedBox(height: 16),
                 AuthTextField(
                   controller: _confirmPasswordCtrl,
-                  label: 'Konfirmasi Password',
-                  hint: 'Ulangi password baru',
-                  icon: Icons.lock_outline,
-                  obscureText: true,
+                  label: 'Konfirmasi Kata Sandi Baru',
+                  hint: 'Ulangi kata sandi baru',
+                  labelStyle: AuthLayout.label,
+                  inputStyle: AuthLayout.input,
+                  obscureText: _hideConfirmation,
+                  suffixIcon: AuthLayout.visibility(
+                    _hideConfirmation,
+                    () =>
+                        setState(() => _hideConfirmation = !_hideConfirmation),
+                  ),
                   enabled: !_isSubmitting && !controller.isLoading,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _handleReset(),
@@ -131,23 +156,9 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
                 ),
                 const SizedBox(height: 24),
                 AuthButton(
-                  text: 'Simpan Password',
-                  icon: Icons.check_circle_outline,
+                  text: 'Simpan Kata Sandi Baru',
                   isLoading: _isSubmitting || controller.isLoading,
                   onPressed: _handleReset,
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: (_isSubmitting || controller.isLoading)
-                        ? null
-                        : () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    label: const Text('Batal'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.textSecondary,
-                    ),
-                  ),
                 ),
               ],
             ),

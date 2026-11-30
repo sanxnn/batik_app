@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,7 +8,20 @@ class TokenStore {
   static final instance = TokenStore._();
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final sessionRevision = ValueNotifier<int>(0);
   String? _token;
+
+  void endSession() => sessionRevision.value++;
+
+  Future<void> expire(String token) async {
+    if (_token != token) return;
+    try {
+      await clear();
+    } finally {
+      if (_token == null) endSession();
+    }
+  }
+
   String? get token => _token;
 
   Future<void> init() async {

@@ -1,10 +1,12 @@
-import 'package:flutter/foundation.dart';
+import 'session_notifier.dart';
+
+import 'package:dio/dio.dart';
 
 import '../core/utils/api_error.dart';
 import '../models/order_model.dart';
 import '../services/order_service.dart';
 
-class OrderController extends ChangeNotifier {
+class OrderController extends SessionNotifier {
   final OrderService service;
   OrderController({OrderService? service})
     : service = service ?? OrderService();
@@ -58,12 +60,16 @@ class OrderController extends ChangeNotifier {
     }
   }
 
+  bool checkoutNeedsVerification = false;
+
   Future<CheckoutResult?> checkout({
     required int addressId,
     String? voucherCode,
     String? notes,
+    String? idempotencyKey,
   }) async {
     if (isSaving) return null;
+    checkoutNeedsVerification = false;
     isSaving = true;
     errorMessage = null;
     notifyListeners();
@@ -72,6 +78,7 @@ class OrderController extends ChangeNotifier {
         addressId: addressId,
         voucherCode: voucherCode,
         notes: notes,
+        idempotencyKey: idempotencyKey,
       );
       orders = [
         result.order,
@@ -79,6 +86,8 @@ class OrderController extends ChangeNotifier {
       ];
       return result;
     } catch (error) {
+      final status = error is DioException ? error.response?.statusCode : null;
+      checkoutNeedsVerification = status == null || status >= 500;
       errorMessage = apiErrorMessage(error);
       return null;
     } finally {
@@ -107,19 +116,28 @@ class OrderController extends ChangeNotifier {
     }
   }
 
-  Future<bool> cancel(int id) async {
-    if (isSaving) return false;
+  Future<bool> cancel(int id) async =>
+      await _changeStatus(id, service.cancelOrder) != null;
+
+  Future<OrderModel?> complete(int id) =>
+      _changeStatus(id, service.completeOrder);
+
+  Future<OrderModel?> _changeStatus(
+    int id,
+    Future<OrderModel> Function(int) action,
+  ) async {
+    if (isSaving) return null;
     isSaving = true;
     errorMessage = null;
     notifyListeners();
     try {
-      final order = await service.cancelOrder(id);
+      final order = await action(id);
       final index = orders.indexWhere((item) => item.id == id);
       if (index >= 0) orders[index] = order;
-      return true;
+      return order;
     } catch (error) {
       errorMessage = apiErrorMessage(error);
-      return false;
+      return null;
     } finally {
       isSaving = false;
       notifyListeners();
